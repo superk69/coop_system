@@ -1,4 +1,5 @@
 from django import forms
+from django.db import models
 from django.utils import timezone
 
 from .models import PreferredMode
@@ -29,3 +30,60 @@ class PreferenceForm(forms.Form):
             f = self.fields["preferred_mode"]
             f.disabled = True
             f.initial = PreferredMode.ONLINE
+
+
+class RoundForm(forms.ModelForm):
+    class Meta:
+        from .models import SupervisionRound
+        model = SupervisionRound
+        fields = ["name", "academic_year", "announcement", "is_open", "online_only_companies"]
+        widgets = {
+            "name": forms.TextInput(attrs={"class": INPUT, "placeholder": "เช่น นิเทศภาคเรียนที่ 2/2569"}),
+            "academic_year": forms.NumberInput(attrs={"class": INPUT}),
+            "announcement": forms.Textarea(attrs={"rows": 3, "class": "textarea textarea-bordered w-full"}),
+            "is_open": forms.CheckboxInput(attrs={"class": "toggle toggle-primary"}),
+            "online_only_companies": forms.CheckboxSelectMultiple(attrs={"class": "checkbox checkbox-sm"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        from coopstack.models import CompanyMaster
+
+        from .services import active_internships
+        super().__init__(*args, **kwargs)
+        active_ids = active_internships().values_list("company_id", flat=True)
+        selected_ids = self.instance.online_only_companies.values_list("pk", flat=True) if self.instance.pk else []
+        self.fields["online_only_companies"].queryset = (
+            CompanyMaster.objects.filter(models.Q(pk__in=active_ids) | models.Q(pk__in=selected_ids))
+            .distinct().order_by("name"))
+
+
+class DayForm(forms.ModelForm):
+    class Meta:
+        from .models import SupervisionDay
+        model = SupervisionDay
+        fields = ["date", "onsite_capacity", "note"]
+        widgets = {
+            "date": forms.DateInput(attrs={"type": "date", "class": INPUT}, format="%Y-%m-%d"),
+            "onsite_capacity": forms.NumberInput(attrs={"class": INPUT, "min": 1}),
+            "note": forms.TextInput(attrs={"class": INPUT, "placeholder": "เช่น สายอีสาน"}),
+        }
+
+    def __init__(self, round, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.round = round
+
+    def clean_onsite_capacity(self):
+        v = self.cleaned_data["onsite_capacity"]
+        if v is None or v < 1:
+            raise forms.ValidationError("โควตาต้องอย่างน้อย 1 คน")
+        return v
+
+    def clean_date(self):
+        d = self.cleaned_data["date"]
+        if self.round.days.filter(date=d).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("มีวันนี้ในรอบแล้ว")
+        return d
+
+    def save(self, commit=True):
+        self.instance.round = self.round
+        return super().save(commit)

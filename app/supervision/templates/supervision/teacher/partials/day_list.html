@@ -1,0 +1,33 @@
+{% load supervision_tags %}
+<div id="day-list">
+    {% if error %}<div role="alert" class="alert alert-error text-white text-sm mb-3"><span>{{ error }}</span></div>{% endif %}
+    <div class="overflow-x-auto">
+    <table class="table table-sm">
+        <thead><tr><th>วันที่</th><th>โควตาไปที่บริษัท</th><th>หมายเหตุ</th><th></th></tr></thead>
+        <tbody>
+        {% for d in days %}
+        <tr>
+            <td class="font-bold">{{ d.date|thai_date }}</td>
+            <td>{{ d.onsite_capacity }} คน</td>
+            <td>{{ d.note }}</td>
+            <td class="text-right">
+                <button class="btn btn-xs btn-ghost text-error" hx-post="{% url 'supervision:day-delete' d.pk %}"
+                        hx-target="#day-list" hx-swap="outerHTML">ลบ</button>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-gray-400 py-6">ยังไม่มีวันนิเทศในรอบนี้</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <form class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end mt-4 p-4 bg-base-200/60 rounded-xl"
+          hx-post="{% url 'supervision:day-add' round.pk %}" hx-target="#day-list" hx-swap="outerHTML">
+        {% csrf_token %}
+        <label class="block"><span class="text-sm font-bold">วันที่</span>{{ day_form.date }}</label>
+        <label class="block"><span class="text-sm font-bold">โควตา (คน)</span>{{ day_form.onsite_capacity }}</label>
+        <label class="block"><span class="text-sm font-bold">หมายเหตุ</span>{{ day_form.note }}</label>
+        <button class="btn btn-primary text-white">+ เพิ่มวัน</button>
+        {% for field in day_form %}{% for e in field.errors %}<p class="text-error text-sm md:col-span-4">{{ e }}</p>{% endfor %}{% endfor %}
+    </form>
+</div>

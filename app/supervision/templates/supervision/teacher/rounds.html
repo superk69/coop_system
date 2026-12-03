@@ -1,0 +1,45 @@
+{% extends "base_teacher.html" %}
+{% block title %}รอบนิเทศ{% endblock %}
+{% block content %}
+{% include "supervision/teacher/partials/header.html" with subtitle="ประกาศรอบนิเทศ กำหนดวัน และบริษัทที่นิเทศเฉพาะออนไลน์" %}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 card bg-base-100 shadow-lg">
+        <div class="card-body">
+            <h2 class="card-title">รอบนิเทศทั้งหมด</h2>
+            <div class="overflow-x-auto">
+            <table class="table">
+                <thead><tr><th>ชื่อรอบ</th><th>ปีการศึกษา</th><th>จำนวนวัน</th><th>สถานะ</th><th></th></tr></thead>
+                <tbody>
+                {% for r in rounds %}
+                <tr>
+                    <td class="font-bold">{{ r.name }}</td>
+                    <td>{{ r.academic_year }}</td>
+                    <td>{{ r.days.count }}</td>
+                    <td>{% if r.is_open %}<span class="badge badge-success text-white">เปิดรับคำตอบ</span>{% else %}<span class="badge badge-ghost">ปิดรับ</span>{% endif %}</td>
+                    <td class="text-right"><a class="btn btn-sm btn-outline btn-primary" href="{% url 'supervision:round-edit' r.pk %}">จัดการ</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-gray-400 py-8">ยังไม่มีรอบนิเทศ</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" class="card bg-base-100 shadow-lg">
+        {% csrf_token %}
+        <div class="card-body space-y-3">
+            <h2 class="card-title text-primary">สร้างรอบใหม่</h2>
+            {% if form.errors %}<div class="alert alert-error text-white text-sm">{{ form.errors }}</div>{% endif %}
+            <label class="block"><span class="font-bold">{{ form.name.label }}</span>{{ form.name }}</label>
+            <label class="block"><span class="font-bold">{{ form.academic_year.label }}</span>{{ form.academic_year }}</label>
+            <label class="block"><span class="font-bold">{{ form.announcement.label }}</span>{{ form.announcement }}</label>
+            <label class="flex items-center gap-3">{{ form.is_open }}<span>{{ form.is_open.label }}</span></label>
+            <p class="text-xs text-gray-400">เปิดรับได้ทีละรอบ — เปิดรอบนี้จะปิดรับรอบอื่นอัตโนมัติ · เลือกบริษัทเฉพาะออนไลน์ได้หลังสร้างรอบ</p>
+            <button class="btn btn-primary text-white w-full">สร้างรอบ</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

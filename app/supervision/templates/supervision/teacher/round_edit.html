@@ -1,0 +1,39 @@
+{% extends "base_teacher.html" %}
+{% block title %}{{ round.name }}{% endblock %}
+{% block content %}
+{% include "supervision/teacher/partials/header.html" with subtitle=round.name %}
+<a href="{% url 'supervision:rounds' %}" class="link link-hover text-sm text-gray-500">← รอบนิเทศทั้งหมด</a>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-4">
+    <form method="post" class="card bg-base-100 shadow-lg">
+        {% csrf_token %}
+        <div class="card-body space-y-3">
+            <h2 class="card-title">ข้อมูลรอบ</h2>
+            {% if form.non_field_errors %}<div class="alert alert-error text-white text-sm">{{ form.non_field_errors }}</div>{% endif %}
+            <label class="block"><span class="font-bold">{{ form.name.label }}</span>{{ form.name }}{{ form.name.errors }}</label>
+            <label class="block"><span class="font-bold">{{ form.academic_year.label }}</span>{{ form.academic_year }}</label>
+            <label class="block"><span class="font-bold">{{ form.announcement.label }}</span>{{ form.announcement }}</label>
+            <label class="flex items-center gap-3">{{ form.is_open }}<span>{{ form.is_open.label }}</span></label>
+
+            <div class="divider my-1"></div>
+            <h3 class="font-bold">บริษัทที่นิเทศได้เฉพาะออนไลน์ในรอบนี้</h3>
+            <p class="text-xs text-gray-400">นักศึกษาในบริษัทที่เลือกจะเลือกได้เฉพาะ "ออนไลน์" และนัดไปที่บริษัทไม่ได้</p>
+            <div class="max-h-72 overflow-y-auto border border-base-300 rounded-lg p-2">
+                {% for choice in form.online_only_companies %}
+                <label class="flex items-center gap-3 py-1 px-2 hover:bg-base-200 rounded cursor-pointer">{{ choice.tag }}<span>{{ choice.choice_label }}</span></label>
+                {% empty %}
+                <p class="text-gray-400 text-sm p-2">ยังไม่มีบริษัทที่มีนักศึกษากำลังฝึกงาน</p>
+                {% endfor %}
+            </div>
+            <button class="btn btn-primary text-white">บันทึก</button>
+        </div>
+    </form>
+
+    <div class="card bg-base-100 shadow-lg">
+        <div class="card-body">
+            <h2 class="card-title">วันนิเทศ</h2>
+            {% include "supervision/teacher/partials/day_list.html" %}
+        </div>
+    </div>
+</div>
+{% endblock %}

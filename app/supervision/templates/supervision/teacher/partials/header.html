@@ -1,0 +1,14 @@
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+    <div>
+        <h1 class="text-3xl md:text-4xl font-bold text-gray-800 flex items-center gap-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            นัดหมาย <span class="text-primary">นิเทศ</span>
+        </h1>
+        <p class="text-gray-500 mt-2 text-base">{{ subtitle }}</p>
+    </div>
+    <div role="tablist" class="tabs tabs-box bg-white shadow-sm">
+        {% with vn=request.resolver_match.view_name %}
+        <a role="tab" href="{% url 'supervision:rounds' %}" class="tab {% if vn == 'supervision:rounds' or vn == 'supervision:round-edit' %}tab-active{% endif %}">รอบนิเทศ</a>
+        {% endwith %}
+    </div>
+</div>
