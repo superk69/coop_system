@@ -28,7 +28,7 @@
                             <div class="flex items-center gap-3">
                                 <div class="avatar placeholder">
                                     <div class="bg-neutral-focus text-neutral-content rounded-full w-10">
-                                        <span class="text-xs">{{ job.student.user.first_name|slice:":1" }}</span>
+                                        <span class="text-xs">{{ job.student.user.firstname|slice:":1" }}</span>
                                     </div>
                                 </div>
                                 <div>
@@ -42,19 +42,22 @@
                             <div class="font-bold text-gray-700 text-sm mb-1">{{ job.company }}</div>
                             <div class="badge badge-ghost badge-sm text-xs">{{ job.position }}</div>
                         </td>
-                        
                         <td class="text-center py-4">
                             <div class="flex flex-col items-center">
-                                <span class="font-bold text-lg text-primary">
-                                    {{ job.evaluation_score }}
-                                    <span class="text-sm text-gray-400 font-normal">/ {{ job.evaluation_full_score }}</span>
-                                </span>
+                                {% if job.evaluation_score %}
+                                    <span class="font-bold text-lg text-primary">
+                                        {{ job.evaluation_score }}
+                                        <span class="text-sm text-gray-400 font-normal">/ {{ job.evaluation_full_score }}</span>
+                                    </span>
+                                {% else %}
+                                    <span class="text-gray-400">-</span>
+                                {% endif %}
                             </div>
-                        </td>
+                        </td> 
                         
                         <td class="text-center">
                             <button class="btn btn-sm btn-primary text-white shadow-md gap-2"
-                                    hx-get="{% url 'evaluation-detail-modal' job.id %}"
+                                    hx-get="{% url 'get-eval-detail-modal' job.id %}"
                                     hx-target="#modal-container"
                                     hx-swap="innerHTML">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>

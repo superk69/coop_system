@@ -7,8 +7,12 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
 
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.7.2/dist/full.min.css" rel="stylesheet" type="text/css" />
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!--<link href="https://cdn.jsdelivr.net/npm/daisyui@4.7.2/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>-->
+
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
     <script>
@@ -32,15 +36,22 @@
 </head>
 
 <body class="bg-base-200 font-sans min-h-screen">
-    {% if messages %}
-        <div class="toast toast-top toast-end z-50">
+    <div id="toast-container" class="toast toast-top toast-end z-50">
+        {% if messages %}
             {% for message in messages %}
                 <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} shadow-lg">
                     <span>{{ message }}</span>
                 </div>
             {% endfor %}
-        </div>
-    {% endif %}
+        {% endif %}
+    
+        <script>
+        setTimeout(() => {
+            const toasts = document.querySelectorAll('.toast');
+            toasts.forEach(t => t.style.display = 'none');
+        }, 2000);
+        </script>
+    </div>
     
     <div class="navbar bg-base-100 shadow-sm lg:hidden sticky top-0 z-50">
         <div class="flex-none">

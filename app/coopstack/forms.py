@@ -55,44 +55,48 @@ class StudentRegisterForm(forms.ModelForm):
 
     def clean_email(self):
         email = self.cleaned_data.get('email')
-        domain = email.split('@')[-1]
-        
-        # 1. ตรวจสอบ Domain
+
+        # เงื่อนไขที่ 1: ตรวจสอบโดเมนของอีเมล
+        domain = email.split('@')[1] if '@' in email else ''
         if domain not in settings.ALLOWED_EMAIL_DOMAINS:
-            raise ValidationError(f"กรุณาใช้อีเมลสถาบันเท่านั้น (@{settings.ALLOWED_EMAIL_DOMAINS[0]})")
-        
-        # 2. ตรวจสอบว่าอีเมลซ้ำไหม
-        if User.objects.filter(email=email).exists():
-            raise ValidationError("อีเมลนี้ถูกใช้งานแล้ว")
-            
+            raise ValidationError(f"กรุณาใช้อีเมลโดเมน @{settings.ALLOWED_EMAIL_DOMAINS[0]} เท่านั้น")
+
+        # เงื่อนไขที่ 3: ตรวจสอบว่าเคยสมัครไปหรือยัง (ตรวจสอบกับตาราง User ของ Django)
+        if User.objects.filter(email=email).exists() or User.objects.filter(username=email).exists():
+            raise ValidationError("อีเมลนี้ถูกลงทะเบียนเข้าสู่ระบบไปเรียบร้อยแล้ว")
+
         return email
 
+    def clean_student_code(self):
+        student_code = self.cleaned_data.get('student_code')
+        # ค้นหารหัสนักศึกษาในฐานข้อมูล
+        try:
+            student = AllowedStudent.objects.get(student_code=student_code)
+        except AllowedStudent.DoesNotExist:
+            # เงื่อนไขที่ 2: ถ้าไม่มีรหัสนี้ในฐานข้อมูล
+            raise ValidationError("รหัสนักศึกษานี้ไม่มีสิทธิ์ลงทะเบียนในระบบ")
+            
+        # เงื่อนไขที่ 3: ตรวจสอบว่าลงทะเบียนไปแล้วหรือยัง (เช็คจากฟิลด์ is_registered)
+        if student.is_registered:
+            raise ValidationError("รหัสนักศึกษานี้ได้ลงทะเบียนเข้าสู่ระบบไปเรียบร้อยแล้ว")
+            
+        # เช็คซ้ำในตาราง User เพื่อความปลอดภัยสูงสุด (กันกรณีลืมอัปเดตสถานะ)
+        if User.objects.filter(username=student_code).exists():
+            raise ValidationError("รหัสนักศึกษานี้มีบัญชีผู้ใช้ในระบบแล้ว")
+
+        return student_code
+    
     def clean(self):
         cleaned_data = super().clean()
-        student_code = cleaned_data.get('student_id')
-        password = cleaned_data.get('password')
-        confirm_password = cleaned_data.get('confirm_password')
+        password = cleaned_data.get("password")
+        confirm_password = cleaned_data.get("confirm_password")
 
-        if password != confirm_password:
+        # ตรวจสอบว่ารหัสผ่านตรงกัน
+        if password and confirm_password and password != confirm_password:
             self.add_error('confirm_password', "รหัสผ่านไม่ตรงกัน")
-
-        if student_code:
-            # 3. ตรวจสอบว่ามีรหัสนักศึกษาในฐานข้อมูล AllowedStudent หรือไม่
-            try:
-                allowed_student = AllowedStudent.objects.get(student_code=student_code)
-
-                if allowed_student.is_registered:
-                    self.add_error('student_code', "รหัสนักศึกษานี้ได้ลงทะเบียนไปแล้ว")
-                
-                # ฝากข้อมูลไว้ใน cleaned_data เพื่อให้ View ไปใช้ต่อ (ดึงชื่อสกุล)
-                cleaned_data['allowed_student_info'] = allowed_student
-                
-            except AllowedStudent.DoesNotExist:
-                self.add_error('student_code', "ไม่พบรหัสนักศึกษาในระบบ หรือคุณไม่มีสิทธิ์ลงทะเบียน")
-
+            
         return cleaned_data
     
-
 # ==========================================
 # 2. Student Forms (Training, Job, Report)
 # ==========================================

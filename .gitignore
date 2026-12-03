@@ -13,6 +13,7 @@ db.sqlite3-journal
 media
 training_proofs/
 pgdata/
+nginx/certs/
 
 # If your build process includes running collectstatic, then you probably don't need or want to include staticfiles/
 # in your Git repository. Update and uncomment the following line accordingly.
@@ -267,3 +268,5 @@ poetry.toml
 pyrightconfig.json
 
 # End of https://www.toptal.com/developers/gitignore/api/django,python
+# Tailwind standalone CLI binary (~80MB)
+app/static/css/tailwindcss

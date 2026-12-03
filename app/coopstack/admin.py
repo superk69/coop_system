@@ -149,6 +149,7 @@ class EvaluationAdmin(admin.ModelAdmin):
         'status', 
         'updated_at'
     )
+    pass
     
     # ตัวกรองด้านขวา
     list_filter = (
@@ -200,13 +201,17 @@ class EvaluationAdmin(admin.ModelAdmin):
     # --- Helper Methods สำหรับดึงข้อมูลข้ามตารางมาแสดง ---
     
     def get_student_name(self, obj):
-        return f"{obj.job_application.student.student_id} - {obj.job_application.student.user.get_full_name()}"
+        student = obj.job_application.student
+        return f"{student.student_code} - {student.firstname} {student.lastname}"
+    
     get_student_name.short_description = 'นักศึกษา'
-    get_student_name.admin_order_field = 'job_application__student__student_id'
+    get_student_name.admin_order_field = 'job_application__student__student_code' # แก้ให้ตรงโมเดล
 
     def get_company_name(self, obj):
-        return obj.job_application.company_name
+        return obj.job_application.company.name
+        
     get_company_name.short_description = 'บริษัท'
+    get_company_name.admin_order_field = 'job_application__company__name'
     
     # บันทึกแล้วคำนวณคะแนนใหม่อัตโนมัติ (เผื่อแก้ใน Admin)
     def save_model(self, request, obj, form, change):

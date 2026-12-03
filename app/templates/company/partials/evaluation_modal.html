@@ -14,7 +14,12 @@
             </div>
         </div>
 
-        <form method="post" action="{% url 'save-evaluation' job.id %}" class="flex flex-col flex-1 overflow-hidden">
+        <form hx-post="{% url 'save-evaluation' job.id %}" 
+            hx-target="#job-row-{{ job.id }}" 
+            hx-swap="outerHTML" 
+            hx-on::after-request="if(event.detail.successful) closeModal()"
+            class="flex flex-col flex-1 overflow-hidden">
+        <!--form method="post" action="{% url 'save-evaluation' job.id %}" class="flex flex-col flex-1 overflow-hidden" -->
             {% csrf_token %}
             
             <div class="flex-1 overflow-y-auto bg-base-200/50 p-4 md:p-6 custom-scrollbar">
@@ -702,59 +707,55 @@
 </div>
 
 <script>
-    // ฟังก์ชันสำหรับปิด Modal
-    function closeModal() {
+    // ฟังก์ชันสำหรับปิด Modal (ผูกกับ window เพื่อความชัวร์เมื่อใช้ HTMX)
+    window.closeModal = function() {
         const container = document.getElementById('modal-container');
         if (container) container.innerHTML = ''; // ล้าง content ใน container
         
         const modal = document.getElementById('evaluation_modal');
         if (modal) modal.remove(); // ลบ element ทิ้ง
-    }
+    };
 
-    // ฟังก์ชันคำนวณคะแนนแบบ Real-time
-    (function() {
-        function updateScore() {
-            let total = 0;
-            // เลือก input radio ทั้งหมดที่ถูก check
-            // หมายเหตุ: selector นี้จะทำงานได้ดีถ้า forms.py ไม่ได้ใส่ class อะไรพิเศษ
-            // หรือถ้าใส่ class 'rating-radio' มาก็ใช้ selector นั้นได้เลย
-            const checkedRadios = document.querySelectorAll('#evaluation_modal input[type="radio"]:checked');
-            
-            checkedRadios.forEach(radio => {
-                const val = parseInt(radio.value);
-                if (!isNaN(val)) {
-                    total += val;
-                }
-            });
-            
-            // อัปเดตตัวเลขบนหน้าจอ
-            const displayEl = document.getElementById('display-total-score');
-            if(displayEl) {
-                // Effect ตัวเลขวิ่งเล็กน้อย (Optional)
-                displayEl.innerText = total;
+    // ฟังก์ชันคำนวณคะแนนแบบ Real-time ผูกเข้ากับ window เพื่อให้ Inline event (onchange) มองเห็น
+    window.calcScore = function() {
+        let total = 0;
+        // เลือก input radio ทั้งหมดที่ถูก check
+        const checkedRadios = document.querySelectorAll('#evaluation_modal input[type="radio"]:checked');
+        
+        checkedRadios.forEach(radio => {
+            const val = parseInt(radio.value);
+            if (!isNaN(val)) {
+                total += val;
             }
+        });
+        
+        // อัปเดตตัวเลขบนหน้าจอ
+        const displayEl = document.getElementById('display-total-score');
+        if(displayEl) {
+            displayEl.innerText = total;
         }
+    };
 
-        // เพิ่ม Event Listener ให้กับ Radio Button ทุกตัวใน Modal
+    // ปรับแต่ง CSS และคำนวณคะแนนครั้งแรกเมื่อ Modal โหลดเสร็จ
+    (function() {
         const radios = document.querySelectorAll('#evaluation_modal input[type="radio"]');
         radios.forEach(radio => {
-            radio.addEventListener('change', updateScore);
+            // เผื่อฟอร์มไม่ได้ใส่ onchange มาให้จาก backend ก็ผูก event ไว้ด้วย
+            radio.addEventListener('change', window.calcScore);
             
-            // ปรับแต่ง CSS ของ Radio Button ด้วย JS (ถ้า forms.py ไม่ได้ทำมา)
-            // เพื่อให้เข้ากับธีม DaisyUI
+            // ปรับแต่ง CSS ของ Radio Button ด้วย JS เพื่อให้เข้ากับธีม DaisyUI
             radio.classList.add('radio', 'radio-primary', 'radio-sm', 'cursor-pointer');
             
-            // ปรับแต่ง Label ที่ห่อหุ้ม (ถ้ามี)
+            // ปรับแต่ง Label ที่ห่อหุ้ม
             if(radio.parentElement.tagName === 'LABEL') {
                 radio.parentElement.classList.add('cursor-pointer', 'flex', 'items-center', 'gap-2', 'mr-4');
             } else if (radio.parentElement.tagName === 'LI') {
-                 // กรณี Django render เป็น ul > li
                  radio.parentElement.classList.add('inline-flex', 'items-center', 'gap-2', 'mr-4', 'mb-2');
                  radio.parentElement.style.listStyle = 'none';
             }
         });
 
-        // คำนวณครั้งแรกตอนโหลด (เผื่อมีค่าเดิม)
-        updateScore();
+        // คำนวณครั้งแรกตอนโหลด (เผื่อมีค่าเดิมที่เคยประเมินไว้แล้ว)
+        window.calcScore();
     })();
 </script>

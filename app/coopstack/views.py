@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.db.models import Count, Q, Avg, Sum
 from django.db import transaction
 from django.utils import timezone
+from django.urls import reverse
 from django.http import HttpResponse, HttpResponseForbidden, FileResponse
 from datetime import date, timedelta, datetime
 from django.contrib.auth.models import User
@@ -17,7 +18,7 @@ from .utils import generate_coop_docx
 from .models import (
     User, Student, CompanyMaster, CompanyProfile,
     TrainingRecord, JobApplication, WeeklyReport, 
-    Evaluation, Announcement
+    Evaluation, Announcement, AllowedStudent    
 )
 from .forms import (
     StudentRegisterForm, TrainingRecordForm, 
@@ -58,33 +59,40 @@ class RegisterView(View):
         form = StudentRegisterForm(request.POST)
         if form.is_valid():
             data = form.cleaned_data
-            allowed_info = data['allowed_student_info'] # ข้อมูลจาก AllowedStudent model
+            #allowed_info = data['allowed_student_info'] # ข้อมูลจาก AllowedStudent model
             
             user = User.objects.create_user(
-                username=data['student_id'], # ใช้รหัสนักศึกษาเป็น Username
+                username=data['username'], # ใช้รหัสนักศึกษาเป็น Username
                 email=data['email'],
                 password=data['password']
             )
+
+            allowed_user = get_object_or_404(AllowedStudent, student_code=data['student_code'])
             
-            user.first_name = allowed_info.firstname
-            user.last_name = allowed_info.lastname
+            user.first_name = allowed_user.firstname
+            user.last_name = allowed_user.lastname
             user.save()
 
             # 2. สร้าง Student Profile
             Student.objects.create(
                 user=user,
-                student_code=allowed_info.student_code,
-                firstname=allowed_info.firstname,
-                lastname=allowed_info.lastname,
-                major=allowed_info.major, # ดึงสาขามาใส่ให้อัตโนมัติ
-                # title=allowed_info.title # ถ้ามี field คำนำหน้า
+                student_code=allowed_user.student_code,
+                firstname=allowed_user.firstname,
+                lastname=allowed_user.lastname,
+                major=allowed_user.major, # ดึงสาขามาใส่ให้อัตโนมัติ
+                # title=allowed_user.title # ถ้ามี field คำนำหน้า
             )
             
             # 3. อัปเดตสถานะว่าลงทะเบียนแล้ว
-            allowed_info.is_registered = True
-            allowed_info.save()
+            allowed_user.is_registered = True
+            allowed_user.save()
             messages.success(request, "สมัครสมาชิกสำเร็จ กรุณาเข้าสู่ระบบ")
-            return redirect('login') 
+            if request.headers.get('HX-Request'):
+                response = HttpResponse()
+                response['HX-Redirect'] = reverse('login')
+                return response
+                
+            return redirect('login')
         else:
             messages.error(request, "เกิดข้อผิดพลาด กรุณาตรวจสอบข้อมูล")
             return render(request, 'partials/register_modal.html', {'form': form})
@@ -251,7 +259,7 @@ class StudentTrainingView(StudentBaseView):
     def get(self, request):
         # เรียงลำดับจากใหม่ไปเก่า
         records = TrainingRecord.objects.filter(student=request.user.student_profile).order_by('-date')
-        total_hours = records.filter(status='APPROVED').aggregate(Sum('hours'))['hours__sum'] or 0
+        total_hours = records.filter(status='APPROVED').aggregate(Sum('get_hours'))['get_hours__sum'] or 0
         form = TrainingRecordForm()
         context = {
             'history_list': records,
@@ -295,15 +303,14 @@ class StudentJobView(StudentBaseView):
     def get(self, request):
         student = request.user.student_profile
         
-        # 1. ตรวจสอบชั่วโมงอบรม (Logic ฝั่ง Server)
-        total_hours = TrainingRecord.objects.filter(
-            student=student, 
-            status='APPROVED'
-        ).aggregate(Sum('get_hours'))['get_hours__sum'] or 0
+        total_hours = TrainingRecord.objects.filter(student=student, status='APPROVED').aggregate(Sum('get_hours'))['get_hours__sum'] or 0
+        if total_hours < 30:
+            messages.error(request, "คุณสมบัติไม่ผ่าน: ชั่วโมงอบรมไม่ครบ")
+            return redirect('student-dashboard')
         
         REQUIRED_HOURS = 30
         is_training_passed = total_hours >= REQUIRED_HOURS
-
+        
         # 2. ตรวจสอบสถานะการสมัครงานปัจจุบัน
         # หาใบสมัครล่าสุดที่ไม่ใช่ REJECTED (คือ PENDING, APPROVED, COMPLETED)
         active_job = JobApplication.objects.filter(
@@ -329,7 +336,7 @@ class StudentJobView(StudentBaseView):
         total_hours = TrainingRecord.objects.filter(student=student, status='APPROVED').aggregate(Sum('get_hours'))['get_hours__sum'] or 0
         if total_hours < 30:
             messages.error(request, "คุณสมบัติไม่ผ่าน: ชั่วโมงอบรมไม่ครบ")
-            return redirect('student-job')
+            return redirect('student-dashboard')
 
         if JobApplication.objects.filter(student=student).exclude(status__in=['REJECTED','CANCELLED']).exists():
             messages.error(request, "คุณมีใบสมัครที่กำลังดำเนินการอยู่แล้ว")
@@ -548,7 +555,7 @@ def get_student_detail_modal(request, student_id):
     student = get_object_or_404(Student, pk=student_id)
     
     REQUIRED_HOURS = 30
-    total_hours = TrainingRecord.objects.filter(student=student, status='APPROVED').aggregate(Sum('hours'))['hours__sum'] or 0
+    total_hours = TrainingRecord.objects.filter(student=student, status='APPROVED').aggregate(Sum('get_hours'))['get_hours__sum'] or 0
     training_percent = min((total_hours / REQUIRED_HOURS) * 100, 100)
 
     # 2. ข้อมูลงาน (Job)
@@ -707,7 +714,7 @@ def approve_training(request, pk):
         
         messages.success(request, f"อนุมัติ '{training.topic}' เรียบร้อย (ให้ {training.get_hours} ชม.)")
         context = get_training_context(request)
-        return render(request, 'teacher/partials/verify_train_list.html', context)
+        return render(request, 'teacher/partials/training_list.html', context)
 
 
 def get_reject_modal(request, pk):
@@ -728,12 +735,12 @@ def reject_training(request, pk):
 
         messages.warning(request, f"ปฏิเสธรายการ '{training.topic}' แล้ว")
         context = get_training_context(request) 
-        return render(request, 'teacher/partials/verify_train_list.html', context)
+        return render(request, 'teacher/partials/training_list.html', context)
 
 class TeacherVerifyTrainView(TeacherBaseView):
     def get(self, request):
         if request.headers.get('HX-Request'):
-            return render(request, 'teacher/partials/verify_train_list.html', get_training_context(request))
+            return render(request, 'teacher/partials/training_list.html', get_training_context(request))
 
         # 6. Full Page Load
         return render(request, 'teacher/verify_train.html', get_training_context(request))
@@ -920,37 +927,45 @@ def acknowledge_report(request, pk):
 
 # --- Evaluation Section ---
 def get_evaluation_list_context(request):
-    search_query = request.GET.get('q', '')
-    year_filter = request.GET.get('year', '')
+    search_query = request.GET.get('q', '').strip()
+    year_filter = request.GET.get('year', '').strip()
     
-    # Base Query: นักศึกษาที่ฝึกงานอยู่ (Job Status = APPROVED)
-    jobs = JobApplication.objects.filter(status__in=['APPROVED','COMPLETED']).select_related('student__user', 'evaluation')
-    jobs = jobs.filter(evaluation__isnull=False)  # ดึงเฉพาะที่มีการประเมินแล้ว
-    academic_year = set(jobs.values_list('academic_year', flat=True).distinct())
-    academic_year = sorted(academic_year, reverse=True)
-
-    # Filter Search
+    # 1. Base Query: ดึงเฉพาะ JobApplication ที่ APPROVED/COMPLETED
+    jobs = JobApplication.objects.filter(
+        status__in=['APPROVED', 'COMPLETED']
+    ).select_related('student', 'student__user', 'company')
+    
+    # ดึงเฉพาะที่มี evaluation และหลีกเลี่ยง NULL
+    jobs_with_eval = jobs.filter(evaluation__isnull=False)
+    print(f"Jobs with evaluation count: {jobs_with_eval.count()}")
+    # 2. ดึงรายการปีการศึกษา
+    try:
+        academic_year = set(jobs.exclude(academic_year__isnull=True).values_list('academic_year', flat=True).distinct())
+        academic_year = sorted(list(academic_year), reverse=True)
+    except Exception:
+        academic_year = []
+    print(f"Academic years found: {academic_year}")
+    # 3. Search Filter
     if search_query:
-        jobs = jobs.filter(
+        jobs_with_eval = jobs_with_eval.filter(
             Q(student__firstname__icontains=search_query) |
             Q(student__lastname__icontains=search_query) |
             Q(student__student_code__icontains=search_query) |
             Q(company__name__icontains=search_query)
         )
-    print(search_query, year_filter)
-    if year_filter:
-        jobs = jobs.filter(academic_year=year_filter)
 
-    # --- แยกข้อมูลเป็น 2 ส่วน ---
-    
-    # 1. Pending List: รายการที่บริษัท "SUBMITTED" มาแล้ว (รออาจารย์กดรับทราบ)
-    pending_list = jobs.filter(evaluation__status='SUBMITTED').order_by('created_at')
-    
-    # 2. History List: รายการที่ "APPROVED" แล้ว หรือ "DRAFT/ยังไม่ประเมิน" (ไว้ดูสถานะ)
-    # ใช้ exclude SUBMITTED เพราะ SUBMITTED อยู่ข้างบนแล้ว
-    history_list = jobs.exclude(evaluation__status='SUBMITTED').order_by('-student__student_code')
-    
-    # Pagination เฉพาะส่วน History
+    print(f"Jobs after search filter count: {jobs_with_eval.count()}")
+        
+    # 4. Year Filter (ป้องกัน ValueError ชัวร์ 100%)
+    if year_filter and year_filter.isdigit():
+        jobs_with_eval = jobs_with_eval.filter(academic_year=int(year_filter))
+    print(f"Jobs after year filter count: {jobs_with_eval.count()}")
+
+    # 5. แยกรายการ
+    pending_list = jobs_with_eval.filter(evaluation__status='SUBMITTED').order_by('-created_at')
+    history_list = jobs_with_eval.exclude(evaluation__status='SUBMITTED').order_by('-created_at')
+    print(f"Pending list count: {pending_list.count()}, History list count: {history_list.count()}")
+    # 6. Pagination
     paginator = Paginator(history_list, 10)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
@@ -961,7 +976,7 @@ def get_evaluation_list_context(request):
         'search_query': search_query,
         'selected_year': year_filter,
         'total_count': history_list.count(),
-        'academic_year':academic_year
+        'academic_year': academic_year
     }
 
 class TeacherVerifyEvaluationView(TeacherBaseView):
@@ -1021,7 +1036,7 @@ def create_announcement(request):
         if form.is_valid():
             form.save()
             # ส่งกลับรายการใหม่ (Update List)
-            return render(request, 'partials/news_list.html', get_announcement_list_context())
+            return redirect('teacher-news')
     
     return HttpResponse(status=400)
 

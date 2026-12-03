@@ -8,7 +8,7 @@
             <p class="text-gray-500 text-sm mt-1">กรอกข้อมูลเพื่อสร้างบัญชีผู้ใช้งานใหม่</p>
         </div>
 
-        <form method="post" action="{% url 'register' %}" class="space-y-4">
+        <form hx-post="{% url 'register' %}" hx-target="#modal_container" hx-swap="innerHTML" class="space-y-4">
             {% csrf_token %}
 
             {% for field in form %}
@@ -55,6 +55,17 @@
 
     <div class="modal-backdrop bg-black/50 fixed inset-0 -z-10" onclick="closeRegisterModal()"></div>
 </div>
+
+
+{% if messages %}
+<div id="toast-container" hx-swap-oob="true" class="toast toast-top toast-end z-50">
+    {% for message in messages %}
+        <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} shadow-lg">
+            <span>{{ message }}</span>
+        </div>
+    {% endfor %}
+</div>
+{% endif %}
 
 <script>
     function closeRegisterModal() {

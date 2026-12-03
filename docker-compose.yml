@@ -7,7 +7,7 @@ services:
     command: gunicorn coopV2.wsgi:application --bind 0.0.0.0:8000
     volumes:
       - ./app:/app              # (Optional) Bind code เพื่อแก้แล้วเปลี่ยนเลย (สำหรับ Dev)
-      - ./staticfiles:/app/static  # Bind โฟลเดอร์ Static ไปที่ Host
+      - ./staticfiles:/app/staticfiles  # Bind โฟลเดอร์ Static ไปที่ Host
       - ./media:/app/media      # Bind โฟลเดอร์ Media ไปที่ Host
     expose:
       - 8000
@@ -37,8 +37,8 @@ services:
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx/certs:/etc/nginx/certs:ro
-      - ./app/staticfiles:/app/static:ro
-      - ./app/media:/app/media:ro
+      - ./staticfiles:/staticfiles:ro
+      - ./media:/media:ro
     depends_on:
       - web
     restart: always

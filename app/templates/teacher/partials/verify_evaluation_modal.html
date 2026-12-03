@@ -356,15 +356,18 @@
         </div>
 
         <div class="p-4 bg-base-100 border-t border-base-200 shrink-0 z-10 flex justify-end gap-3 bg-gray-50/50">
-            <button onclick="closeModal()" class="btn btn-ghost text-gray-500 hover:bg-gray-200">
+            <button type="button" onclick="closeModal()" class="btn btn-ghost text-gray-500 hover:bg-gray-200">
                 ปิดหน้าต่าง
             </button>
             
             {% if eval.status != 'APPROVED' %}
+                <!-- เพิ่ม csrf_token และแนบ hx-headers เข้าไป -->
+                {% csrf_token %}
                 <button class="btn btn-primary text-white shadow-md gap-2"
                         hx-post="{% url 'acknowledge-evaluation' eval.id %}"
+                        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
                         hx-target="#evaluation-list-container" 
-                        hx-on:htmx:after-request="closeModal()">
+                        hx-on::after-request="if(event.detail.successful) closeModal()">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
                     รับทราบผลการประเมิน
                 </button>
@@ -381,13 +384,12 @@
 </div>
 
 <script>
-    if (typeof closeModal !== 'function') {
-        function closeModal() {
-            const container = document.getElementById('modal-container');
-            if (container) container.innerHTML = '';
-            
-            const modal = document.getElementById('evaluation_detail_modal');
-            if (modal) modal.remove();
-        }
-    }
+    // ประกาศผูกตรงกับ window เพื่อบังคับให้อัปเดตเป็นฟังก์ชันของ Modal นี้โดยเฉพาะ
+    window.closeModal = function() {
+        const container = document.getElementById('modal-container');
+        if (container) container.innerHTML = '';
+        
+        const modal = document.getElementById('evaluation_detail_modal');
+        if (modal) modal.remove();
+    };
 </script>

@@ -187,3 +187,20 @@
         {% endif %}
     </div>
 </div>
+
+<div id="toast-container" class="toast toast-top toast-end z-50" hx-swap-oob="true">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} shadow-lg">
+                <span>{{ message }}</span>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <script>
+    setTimeout(() => {
+        const toasts = document.querySelectorAll('.toast');
+        toasts.forEach(t => t.style.display = 'none');
+    }, 2000);
+    </script>
+</div>

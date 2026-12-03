@@ -39,7 +39,7 @@
                         สร้างประกาศใหม่
                     </h2>
 
-                    <form method="post" enctype="multipart/form-data" class="space-y-4">
+                    <form action="{% url 'create-announcement' %}" method="post" enctype="multipart/form-data" class="space-y-4">
                         {% csrf_token %}
                         
                         <div class="form-control">

@@ -10,8 +10,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
 
+    <!--<link href="{% static 'css/output.css' %}" rel="stylesheet" type="text/css" />
     <link href="https://cdn.jsdelivr.net/npm/daisyui@4.7.2/dist/full.min.css" rel="stylesheet" type="text/css" />
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com"></script>-->
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
     <script src="https://unpkg.com/htmx.org@1.9.10" integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC" crossorigin="anonymous"></script>
 
@@ -56,22 +60,22 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body class="bg-base-200 min-h-screen text-base-content font-sans antialiased">
-
-    {% if messages %}
-    <div class="toast toast-top toast-center z-[100]">
-        {% for message in messages %}
-        <div class="alert {% if message.tags == 'error' %}alert-error{% else %}alert-success{% endif %} shadow-lg text-white">
-            <span>{{ message }}</span>
-        </div>
-        {% endfor %}
-    </div>
-    <script>
+    <div id="toast-container" class="toast toast-top toast-end z-50">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} shadow-lg">
+                    <span>{{ message }}</span>
+                </div>
+            {% endfor %}
+        {% endif %}
+    
+        <script>
         setTimeout(() => {
             const toasts = document.querySelectorAll('.toast');
             toasts.forEach(t => t.style.display = 'none');
-        }, 3000);
-    </script>
-    {% endif %}
+        }, 2000);
+        </script>
+    </div>
 
     {% block content %}
     {% endblock %}

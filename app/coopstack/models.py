@@ -239,6 +239,12 @@ class JobApplication(models.Model):
     cancel_reason = models.TextField(verbose_name="เหตุผลการยกเลิก", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    @property
+    def evaluation_score(self):
+        if hasattr(self, 'evaluation') and self.evaluation is not None:
+            return self.evaluation.total_score # (หรือชื่อฟิลด์ของคุณ)
+        return 0
+
     class Meta:
         verbose_name = "ใบสมัครงาน/การฝึกงาน"
         verbose_name_plural = "ใบสมัครงาน/การฝึกงาน"
@@ -351,9 +357,14 @@ class Evaluation(models.Model):
             self.q4_1, self.q4_2, self.q4_3,
             self.q5_1, self.q5_2, self.q5_3
         ]
-        self.total_score = sum(fields)
+        self.total_score = 0
+        for field in fields:
+            self.total_score += field
         return self.total_score
 
     def save(self, *args, **kwargs):
         self.calculate_total()
         super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"ประเมิน: {self.job_application.student.student_code} ({self.get_status_display()})"
