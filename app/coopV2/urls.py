@@ -9,6 +9,7 @@ urlpatterns = [
     path('godmode/', admin.site.urls),
     # เชื่อมต่อ URLs ของ internship_app เข้ากับ Root URL ('')
     # ถ้าอยากให้มี prefix เช่น 'portal/' ให้แก้เป็น path('portal/', include(...))
+    path('supervision/', include('supervision.urls')),
     path('', include('coopstack.urls')),
 ]
 

@@ -270,3 +270,4 @@ pyrightconfig.json
 # End of https://www.toptal.com/developers/gitignore/api/django,python
 # Tailwind standalone CLI binary (~80MB)
 app/static/css/tailwindcss
+.superpowers/
