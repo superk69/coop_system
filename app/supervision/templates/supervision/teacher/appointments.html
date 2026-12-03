@@ -1,0 +1,50 @@
+{% extends "base_teacher.html" %}
+{% load supervision_tags %}
+{% block title %}นัดนิเทศทั้งหมด{% endblock %}
+{% block content %}
+{% include "supervision/teacher/partials/header.html" with subtitle="รายการนัดทั้งหมด บันทึกผลหลังนิเทศ และส่งออกให้เจ้าหน้าที่" %}
+
+<div class="card bg-base-100 shadow-lg mb-4">
+    <form method="get" class="card-body p-4 flex flex-col md:flex-row gap-3 md:items-end">
+        <label class="block"><span class="text-sm font-bold">รอบ</span>
+            <select name="round" class="select select-bordered w-full"><option value="">ทุกรอบ</option>
+            {% for r in rounds %}<option value="{{ r.pk }}" {% if request.GET.round == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></label>
+        <label class="block"><span class="text-sm font-bold">สถานะ</span>
+            <select name="status" class="select select-bordered w-full"><option value="">ทั้งหมด</option>
+            {% for v, l in statuses %}<option value="{{ v }}" {% if request.GET.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        <label class="block"><span class="text-sm font-bold">รูปแบบ</span>
+            <select name="mode" class="select select-bordered w-full"><option value="">ทั้งหมด</option>
+            {% for v, l in modes %}<option value="{{ v }}" {% if request.GET.mode == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        <button class="btn btn-primary text-white">กรอง</button>
+        <a href="{% url 'supervision:export' %}?{{ query }}" class="btn btn-outline md:ml-auto">ดาวน์โหลด CSV</a>
+    </form>
+</div>
+
+<div class="card bg-base-100 shadow-lg">
+    <div class="card-body p-0 overflow-x-auto">
+    <table class="table">
+        <thead><tr><th>วัน/เวลา</th><th>นักศึกษา</th><th>บริษัท</th><th>รูปแบบ</th><th>สถานะ</th><th>ผล/ความเห็น</th><th></th></tr></thead>
+        <tbody>
+        {% for a in appointments %}
+        <tr class="{% if a.status == 'CANCELLED' %}opacity-50{% endif %}">
+            <td class="whitespace-nowrap">{{ a.day.date|thai_date:False }}<div class="text-xs text-gray-500">{{ a.time|time:"H:i" }} น.</div></td>
+            <td><b>{{ a.job_application.student.firstname }} {{ a.job_application.student.lastname }}</b><div class="text-xs text-gray-500">{{ a.job_application.student.student_code }}</div></td>
+            <td>{{ a.job_application.company.name }}</td>
+            <td><span class="badge {% if a.mode == 'ONLINE' %}badge-info{% else %}badge-secondary{% endif %} text-white">{{ a.get_mode_display }}</span>
+                {% if a.mode == 'ONLINE' and a.online_staff_name %}<div class="text-xs text-gray-500">{{ a.online_staff_name }}</div>{% endif %}</td>
+            <td>{{ a.get_status_display }}</td>
+            <td class="max-w-xs text-sm text-gray-600 whitespace-pre-line">{{ a.result_comment|truncatechars:120 }}</td>
+            <td class="text-right whitespace-nowrap">
+                {% if a.status != 'CANCELLED' %}
+                <button class="btn btn-xs btn-success text-white" hx-get="{% url 'supervision:result' a.pk %}" hx-target="#modal-container">{% if a.status == 'DONE' %}แก้ไขผล{% else %}บันทึกผลนิเทศ{% endif %}</button>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-gray-400 py-8">ไม่มีนัด</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

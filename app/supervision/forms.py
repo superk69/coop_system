@@ -121,3 +121,11 @@ class AppointmentForm(forms.ModelForm):
 def _day_label(day):
     from .thaidate import thai_date
     return thai_date(day.date) + (f" — {day.note}" if day.note else "")
+
+
+class ResultForm(forms.Form):
+    result_comment = forms.CharField(
+        label="ผล/ความเห็นของอาจารย์ (นักศึกษาจะไม่เห็น)",
+        widget=forms.Textarea(attrs={"rows": 5, "class": "textarea textarea-bordered w-full"}),
+        error_messages={"required": "กรุณาบันทึกผลหรือความเห็น"},
+    )

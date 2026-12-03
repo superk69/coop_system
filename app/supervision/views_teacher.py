@@ -1,4 +1,7 @@
+import csv
+
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -7,10 +10,11 @@ from coopstack.models import JobApplication
 from coopstack.views import TeacherBaseView
 
 from . import services
-from .forms import AppointmentForm, DayForm, RoundForm
+from .forms import AppointmentForm, DayForm, ResultForm, RoundForm
 from .models import (AppointmentStatus, Mode, PreferredMode, SupervisionAppointment, SupervisionDay,
                      SupervisionPreference, SupervisionRound)
 from .notifications import notify_student
+from .thaidate import thai_date
 
 
 class RoundListView(TeacherBaseView):
@@ -219,3 +223,74 @@ class AppointmentCancelView(TeacherBaseView):
             else:
                 messages.warning(request, "ยกเลิกนัดแล้ว แต่ส่งอีเมลไม่สำเร็จ")
         return _hx_redirect(_board_url(appt.day.round))
+
+
+# ---------------------------------------------------------------- list, results, export
+
+
+def _filtered_appointments(request):
+    qs = (SupervisionAppointment.objects.select_related("day__round", "job_application__student",
+                                                        "job_application__company"))
+    rnd = request.GET.get("round")
+    if rnd and rnd.isdigit():
+        qs = qs.filter(day__round_id=rnd)
+    status = request.GET.get("status")
+    if status in AppointmentStatus.values:
+        qs = qs.filter(status=status)
+    mode = request.GET.get("mode")
+    if mode in Mode.values:
+        qs = qs.filter(mode=mode)
+    return qs
+
+
+class AppointmentListView(TeacherBaseView):
+    def get(self, request):
+        return render(request, "supervision/teacher/appointments.html", {
+            "appointments": _filtered_appointments(request),
+            "rounds": SupervisionRound.objects.all(),
+            "statuses": AppointmentStatus.choices, "modes": Mode.choices,
+            "query": request.GET.urlencode(),
+        })
+
+
+class ResultModalView(TeacherBaseView):
+    template_name = "supervision/teacher/partials/result_modal.html"
+
+    def get(self, request, pk):
+        appt = get_object_or_404(SupervisionAppointment, pk=pk)
+        form = ResultForm(initial={"result_comment": appt.result_comment})
+        return render(request, self.template_name, {"appointment": appt, "form": form})
+
+    def post(self, request, pk):
+        appt = get_object_or_404(SupervisionAppointment, pk=pk)
+        form = ResultForm(request.POST)
+        if form.is_valid():
+            try:
+                services.record_result(appt, form.cleaned_data["result_comment"])
+            except ValidationError as e:
+                form.add_error(None, e)
+            else:
+                messages.success(request, "บันทึกผลนิเทศแล้ว")
+                return _hx_redirect(reverse("supervision:appointments"))
+        return render(request, self.template_name, {"appointment": appt, "form": form})
+
+
+CSV_HEADER = ["วันที่", "เวลา", "รหัสนักศึกษา", "ชื่อ-สกุล", "บริษัท", "รูปแบบ", "สถานที่/ลิงก์", "เจ้าหน้าที่", "สถานะ"]
+
+
+class AppointmentExportView(TeacherBaseView):
+    def get(self, request):
+        resp = HttpResponse(content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = 'attachment; filename="supervision_appointments.csv"'
+        resp.write("﻿")  # BOM so Excel opens Thai text correctly
+        writer = csv.writer(resp)
+        writer.writerow(CSV_HEADER)
+        for a in _filtered_appointments(request):  # result_comment intentionally excluded
+            s = a.job_application.student
+            writer.writerow([
+                thai_date(a.day.date, weekday=False), a.time.strftime("%H:%M"), s.student_code,
+                f"{s.firstname} {s.lastname}", a.job_application.company.name, a.get_mode_display(),
+                a.meeting_link if a.mode == Mode.ONLINE else a.location,
+                a.online_staff_name, a.get_status_display(),
+            ])
+        return resp

@@ -7,6 +7,9 @@ app_name = "supervision"
 urlpatterns = [
     path("student/", views_student.StudentSupervisionView.as_view(), name="student"),
     path("teacher/", views_teacher.BoardView.as_view(), name="board"),
+    path("teacher/appointments/", views_teacher.AppointmentListView.as_view(), name="appointments"),
+    path("teacher/appointments/export.csv", views_teacher.AppointmentExportView.as_view(), name="export"),
+    path("teacher/appointments/<int:pk>/result/", views_teacher.ResultModalView.as_view(), name="result"),
     path("teacher/appointments/new/", views_teacher.AppointmentModalView.as_view(), name="appointment-new"),
     path("teacher/appointments/<int:pk>/", views_teacher.AppointmentModalView.as_view(), name="appointment-edit"),
     path("teacher/appointments/<int:pk>/cancel/", views_teacher.AppointmentCancelView.as_view(),
