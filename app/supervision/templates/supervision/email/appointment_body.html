@@ -1,0 +1,20 @@
+<div style="font-family:Tahoma,'Sarabun',sans-serif;max-width:520px;margin:0 auto;color:#1f2937;line-height:1.6">
+  <h2 style="color:{% if event == 'cancelled' %}#dc2626{% else %}#0b6bcb{% endif %};margin-bottom:4px">
+    {% if event == "created" %}นัดหมายนิเทศ{% elif event == "updated" %}เปลี่ยนแปลงนัดหมายนิเทศ{% else %}ยกเลิกนัดหมายนิเทศ{% endif %}
+  </h2>
+  <p>เรียน {{ student.firstname }} {{ student.lastname }}</p>
+  <p>{% if event == "created" %}อาจารย์นิเทศได้กำหนดนัดหมายนิเทศของคุณแล้ว{% elif event == "updated" %}นัดหมายนิเทศของคุณมีการเปลี่ยนแปลง กรุณาตรวจสอบรายละเอียดใหม่{% else %}นัดหมายนิเทศของคุณถูกยกเลิก อาจารย์จะแจ้งนัดใหม่ภายหลัง{% endif %}</p>
+  <table style="border-collapse:collapse;margin:16px 0;{% if event == 'cancelled' %}text-decoration:line-through;color:#6b7280{% endif %}">
+    <tr><td style="padding:4px 12px 4px 0;color:#6b7280">วันที่</td><td><strong>{{ date_text }}</strong></td></tr>
+    <tr><td style="padding:4px 12px 4px 0;color:#6b7280">เวลา</td><td><strong>{{ time_text }} น.</strong></td></tr>
+    <tr><td style="padding:4px 12px 4px 0;color:#6b7280">รูปแบบ</td><td>{{ mode }}</td></tr>
+    <tr><td style="padding:4px 12px 4px 0;color:#6b7280">บริษัท</td><td>{{ company.name }}</td></tr>
+    {% if is_online %}
+    <tr><td style="padding:4px 12px 4px 0;color:#6b7280">ลิงก์ประชุม</td><td>{% if meeting_link %}<a href="{{ meeting_link }}">{{ meeting_link }}</a>{% else %}(อาจารย์จะแจ้งภายหลัง){% endif %}</td></tr>
+    {% if online_staff_name %}<tr><td style="padding:4px 12px 4px 0;color:#6b7280">ผู้นิเทศ</td><td>{{ online_staff_name }}</td></tr>{% endif %}
+    {% else %}
+    <tr><td style="padding:4px 12px 4px 0;color:#6b7280">สถานที่</td><td>{{ location|default:"-" }}</td></tr>
+    {% endif %}
+  </table>
+  <p style="font-size:13px;color:#6b7280">ดูรายละเอียดได้ที่เมนู "นัดนิเทศ" ในระบบสหกิจศึกษา</p>
+</div>

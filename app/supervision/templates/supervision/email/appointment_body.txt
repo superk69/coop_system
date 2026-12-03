@@ -1,0 +1,15 @@
+เรียน {{ student.firstname }} {{ student.lastname }}
+
+{% if event == "created" %}อาจารย์นิเทศได้กำหนดนัดหมายนิเทศของคุณแล้ว{% elif event == "updated" %}นัดหมายนิเทศของคุณมีการเปลี่ยนแปลง กรุณาตรวจสอบรายละเอียดใหม่{% else %}นัดหมายนิเทศของคุณถูกยกเลิก อาจารย์จะแจ้งนัดใหม่ภายหลัง{% endif %}
+
+วันที่: {{ date_text }}
+เวลา: {{ time_text }} น.
+รูปแบบ: {{ mode }}
+บริษัท: {{ company.name }}
+{% if is_online %}ลิงก์ประชุม: {{ meeting_link|default:"(อาจารย์จะแจ้งภายหลัง)" }}
+{% if online_staff_name %}ผู้นิเทศ: {{ online_staff_name }}
+{% endif %}{% else %}สถานที่: {{ location|default:"-" }}
+{% endif %}
+ดูรายละเอียดได้ที่เมนู "นัดนิเทศ" ในระบบสหกิจศึกษา
+
+ระบบสหกิจศึกษา
