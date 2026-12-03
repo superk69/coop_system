@@ -6,6 +6,11 @@ app_name = "supervision"
 
 urlpatterns = [
     path("student/", views_student.StudentSupervisionView.as_view(), name="student"),
+    path("teacher/", views_teacher.BoardView.as_view(), name="board"),
+    path("teacher/appointments/new/", views_teacher.AppointmentModalView.as_view(), name="appointment-new"),
+    path("teacher/appointments/<int:pk>/", views_teacher.AppointmentModalView.as_view(), name="appointment-edit"),
+    path("teacher/appointments/<int:pk>/cancel/", views_teacher.AppointmentCancelView.as_view(),
+         name="appointment-cancel"),
     path("teacher/rounds/", views_teacher.RoundListView.as_view(), name="rounds"),
     path("teacher/rounds/<int:pk>/", views_teacher.RoundEditView.as_view(), name="round-edit"),
     path("teacher/rounds/<int:pk>/days/add/", views_teacher.DayAddView.as_view(), name="day-add"),

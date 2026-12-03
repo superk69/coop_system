@@ -87,3 +87,37 @@ class DayForm(forms.ModelForm):
     def save(self, commit=True):
         self.instance.round = self.round
         return super().save(commit)
+
+
+class AppointmentForm(forms.ModelForm):
+    class Meta:
+        from .models import SupervisionAppointment
+        model = SupervisionAppointment
+        fields = ["job_application", "day", "time", "mode", "location", "meeting_link", "online_staff_name"]
+        widgets = {
+            "job_application": forms.HiddenInput,
+            "day": forms.Select(attrs={"class": "select select-bordered w-full"}),
+            "time": forms.TimeInput(attrs={"type": "time", "class": INPUT}, format="%H:%M"),
+            "mode": forms.RadioSelect(attrs={"class": "radio radio-primary"}),
+            "location": forms.Textarea(attrs={"rows": 2, "class": "textarea textarea-bordered w-full"}),
+            "meeting_link": forms.URLInput(attrs={"class": INPUT, "placeholder": "https://meet.google.com/..."}),
+            "online_staff_name": forms.TextInput(attrs={"class": INPUT}),
+        }
+
+    def __init__(self, round, *args, **kwargs):
+        from .services import active_internships
+        super().__init__(*args, **kwargs)
+        self.round = round
+        self.fields["day"].queryset = round.days.all()
+        self.fields["day"].label_from_instance = _day_label
+        if self.instance.pk:
+            self.fields["job_application"].disabled = True
+        else:
+            self.fields["job_application"].queryset = active_internships()
+            self.fields["job_application"].error_messages["invalid_choice"] = \
+                "นักศึกษาคนนี้ไม่อยู่ในช่วงฝึกงาน"
+
+
+def _day_label(day):
+    from .thaidate import thai_date
+    return thai_date(day.date) + (f" — {day.note}" if day.note else "")

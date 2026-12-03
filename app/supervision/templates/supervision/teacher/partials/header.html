@@ -8,6 +8,7 @@
     </div>
     <div role="tablist" class="tabs tabs-box bg-white shadow-sm">
         {% with vn=request.resolver_match.view_name %}
+        <a role="tab" href="{% url 'supervision:board' %}" class="tab {% if vn == 'supervision:board' %}tab-active{% endif %}">จัดตาราง</a>
         <a role="tab" href="{% url 'supervision:rounds' %}" class="tab {% if vn == 'supervision:rounds' or vn == 'supervision:round-edit' %}tab-active{% endif %}">รอบนิเทศ</a>
         {% endwith %}
     </div>
