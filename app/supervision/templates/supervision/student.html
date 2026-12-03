@@ -41,7 +41,7 @@
                     {% for choice in form.available_days %}
                     <label class="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-base-200 cursor-pointer">
                         {{ choice.tag }}
-                        <span>{{ choice.data.instance.date|thai_date }}{% if choice.data.instance.note %} <span class="text-gray-400 text-sm">— {{ choice.data.instance.note }}</span>{% endif %}</span>
+                        <span>{{ choice.choice_label }}</span>
                     </label>
                     {% empty %}
                     <p class="text-gray-500">ยังไม่มีวันนิเทศให้เลือก</p>

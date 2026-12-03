@@ -4,11 +4,10 @@ from unittest import mock
 from django.core import mail
 from django.urls import reverse
 
-from supervision import services
 from supervision.models import (AppointmentStatus, Mode, PreferredMode, SupervisionAppointment,
                                 SupervisionPreference)
 from supervision.tests.base import SupervisionTestCase
-from supervision.tests.factories import (make_company, make_day, make_job, make_round, make_student, make_teacher,
+from supervision.tests.factories import (make_day, make_job, make_round, make_student, make_teacher,
                                          today)
 
 BOARD = reverse("supervision:board")
@@ -69,6 +68,7 @@ class BoardTests(SupervisionTestCase):
         self.assertEqual(r.context["form"].initial["mode"], Mode.ONSITE)
         self.assertIn(self.job.company.address, r.context["form"].initial["location"])
         self.assertContains(r, "ไม่ตรงกับวันที่นักศึกษาสะดวก")
+        self.assertNotContains(r, "---------")
 
     def test_create_appointment_sends_email(self):
         r = self.client.post(NEW, post_data(self.job, self.day))

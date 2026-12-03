@@ -2,7 +2,7 @@ from django import forms
 from django.db import models
 from django.utils import timezone
 
-from .models import PreferredMode
+from .models import Mode, PreferredMode
 
 INPUT = "input input-bordered w-full"
 
@@ -26,6 +26,7 @@ class PreferenceForm(forms.Form):
         self.job_application = job_application
         self.online_only = online_only
         self.fields["available_days"].queryset = round.days.filter(date__gte=timezone.localdate())
+        self.fields["available_days"].label_from_instance = _day_label
         if online_only:
             f = self.fields["preferred_mode"]
             f.disabled = True
@@ -110,6 +111,8 @@ class AppointmentForm(forms.ModelForm):
         self.round = round
         self.fields["day"].queryset = round.days.all()
         self.fields["day"].label_from_instance = _day_label
+        self.fields["day"].empty_label = None
+        self.fields["mode"].choices = Mode.choices  # no blank "---------" radio
         if self.instance.pk:
             self.fields["job_application"].disabled = True
         else:

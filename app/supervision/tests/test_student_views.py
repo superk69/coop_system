@@ -42,6 +42,8 @@ class StudentPageTests(SupervisionTestCase):
         self.assertContains(r, "ประกาศ ABC")
         self.assertContains(r, "อาจารย์จะยืนยันนัดอีกครั้ง")
         self.assertEqual(len(r.context["form"].fields["available_days"].queryset), 1)
+        from supervision.thaidate import thai_date
+        self.assertContains(r, thai_date(today() + datetime.timedelta(days=7)))
 
     def test_submit_preference_saves(self):
         job = make_job(self.student)
