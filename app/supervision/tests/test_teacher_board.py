@@ -154,3 +154,29 @@ class BoardTests(SupervisionTestCase):
         r = self.client.get(BOARD)
         self.assertEqual(len(r.context["warnings"]), 1)
         self.assertContains(r, "บริษัทนี้ถูกกำหนดเป็นเฉพาะออนไลน์")
+
+
+class ReviewFixTests(SupervisionTestCase):
+    def setUp(self):
+        self.client.force_login(make_teacher())
+        self.round = make_round()
+        self.day = make_day(self.round)
+        self.job = make_job(make_student("660001"))
+
+    def test_editing_done_appointment_sends_no_email(self):
+        a = SupervisionAppointment.objects.create(job_application=self.job, day=self.day, time=datetime.time(9),
+                                                  mode=Mode.ONSITE, location="อาคาร A",
+                                                  status=AppointmentStatus.DONE)
+        self.client.post(reverse("supervision:appointment-edit", args=[a.pk]),
+                         post_data(self.job, self.day, time="10:00"))
+        a.refresh_from_db()
+        self.assertEqual(a.time, datetime.time(10))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_preference_left_without_days_counts_as_not_responded(self):
+        pref = SupervisionPreference.objects.create(round=self.round, job_application=self.job,
+                                                    preferred_mode=PreferredMode.EITHER)
+        pref.available_days.add(self.day)
+        self.client.post(reverse("supervision:day-delete", args=[self.day.pk]))
+        r = self.client.get(BOARD)
+        self.assertIn(self.job, r.context["not_responded"])

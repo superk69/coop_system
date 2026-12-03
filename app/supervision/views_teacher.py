@@ -2,6 +2,7 @@ import csv
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -135,7 +136,9 @@ class BoardView(TeacherBaseView):
                 "waiting": [p for p in prefs if p.job_application_id not in booked
                             and any(d.pk == day.pk for d in p.available_days.all())],
             })
-        responded = {p.job_application_id for p in prefs}
+        round_day_ids = {d["day"].pk for d in days}
+        responded = {p.job_application_id for p in prefs
+                     if any(d.pk in round_day_ids for d in p.available_days.all())}
         ctx.update({
             "days": days,
             "not_responded": [j for pk, j in active_jobs.items() if pk not in responded and pk not in booked],
@@ -192,16 +195,27 @@ class AppointmentModalView(TeacherBaseView):
         return self._render(request, AppointmentForm(rnd, initial=initial), job)
 
     def post(self, request, pk=None):
-        appt = get_object_or_404(SupervisionAppointment, pk=pk) if pk else None
-        before = {f: getattr(appt, f) for f in NOTIFY_FIELDS} if appt else None
-        rnd = self._round_for(request, appt)
-        form = AppointmentForm(rnd, request.POST, instance=appt)
-        if not form.is_valid():
-            job = appt.job_application if appt else JobApplication.objects.filter(
-                pk=request.POST.get("job_application")).first()
-            return self._render(request, form, job, appt)
-        saved = form.save()
-        if appt is None:
+        with transaction.atomic():
+            appt = get_object_or_404(SupervisionAppointment, pk=pk) if pk else None
+            # Serialize concurrent saves (double-click, two tabs): lock the student's application and the
+            # target day so the quota / one-per-round checks and the insert happen as one step.
+            job_pk = appt.job_application_id if appt else request.POST.get("job_application")
+            if str(job_pk).isdigit():
+                list(JobApplication.objects.select_for_update().filter(pk=job_pk))
+            day_pk = request.POST.get("day")
+            if str(day_pk).isdigit():
+                list(SupervisionDay.objects.select_for_update().filter(pk=day_pk))
+            before = {f: getattr(appt, f) for f in NOTIFY_FIELDS} if appt else None
+            rnd = self._round_for(request, appt)
+            form = AppointmentForm(rnd, request.POST, instance=appt)
+            if not form.is_valid():
+                job = appt.job_application if appt else JobApplication.objects.filter(
+                    pk=job_pk if str(job_pk).isdigit() else None).first()
+                return self._render(request, form, job, appt)
+            saved = form.save()
+        if saved.status != AppointmentStatus.SCHEDULED:
+            event = None  # already supervised: correcting details must not alarm the student
+        elif appt is None:
             event = "created"
         else:
             event = "updated" if any(getattr(saved, f) != before[f] for f in NOTIFY_FIELDS) else None
