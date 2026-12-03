@@ -158,7 +158,21 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # settings.py
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# --- Email (Gmail SMTP) ---
+# ใส่ EMAIL_HOST_USER / EMAIL_HOST_PASSWORD (App Password 16 หลักของ Gmail) ใน .env
+# ถ้ายังไม่ได้ตั้งค่า จะพิมพ์อีเมลออกทาง console แทน (ใช้ตอนพัฒนา)
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 20
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', f'ระบบสหกิจศึกษา <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'webmaster@localhost')
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24  # ลิงก์รีเซ็ตมีอายุ 24 ชั่วโมง
 
 #if not DEBUG:
 # บังคับใช้ HTTPS (ถ้า Server มี SSL Certificate)
