@@ -101,6 +101,10 @@ class SupervisionAppointment(models.Model):
         verbose_name = "นัดนิเทศ"
         verbose_name_plural = "นัดนิเทศ"
 
+    def clean(self):
+        from .services import validate_appointment
+        validate_appointment(self)
+
     @property
     def round(self):
         return self.day.round
