@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load supervision_tags %}
+
+{% block title %}นัดนิเทศ - ระบบสหกิจศึกษา{% endblock %}
+
+{% block content %}
+<div class="space-y-6 max-w-3xl">
+    <div class="border-b border-base-200 pb-4">
+        <h1 class="text-3xl font-bold text-gray-800">นัดนิเทศ</h1>
+        <p class="text-gray-500 mt-1">เลือกวันที่สะดวกให้อาจารย์นิเทศ และดูนัดหมายของคุณ</p>
+    </div>
+
+    {% if not job %}
+        <div role="alert" class="alert">
+            <span>ยังไม่อยู่ในช่วงฝึกงาน — เมนูนี้ใช้ได้เมื่อใบสมัครสหกิจได้รับอนุมัติและอยู่ในช่วงฝึกงาน</span>
+        </div>
+    {% else %}
+        {% if appointment %}
+            {% include "supervision/partials/appointment_card.html" %}
+        {% endif %}
+
+        {% if form %}
+        <div class="card bg-white shadow-xl border border-base-200">
+            <form method="post" class="card-body space-y-4">
+                {% csrf_token %}
+                <div>
+                    <h2 class="card-title text-primary">{{ round.name }}</h2>
+                    {% if round.announcement %}<p class="text-gray-600 whitespace-pre-line mt-1">{{ round.announcement }}</p>{% endif %}
+                </div>
+                <div role="alert" class="alert alert-info text-sm">
+                    <span>วันที่เลือกเป็นวันที่สะดวก อาจารย์จะยืนยันนัดอีกครั้ง และแจ้งทางอีเมล</span>
+                </div>
+                {% if preference %}<p class="text-sm text-success">คุณส่งคำตอบแล้ว (แก้ไขได้จนกว่าอาจารย์ยืนยันนัด)</p>{% endif %}
+
+                {% if form.non_field_errors %}
+                <div role="alert" class="alert alert-error text-white text-sm">{% for e in form.non_field_errors %}<span>{{ e }}</span>{% endfor %}</div>
+                {% endif %}
+
+                <fieldset>
+                    <legend class="font-bold mb-2">วันที่สะดวก (เลือกได้หลายวัน)</legend>
+                    {% for choice in form.available_days %}
+                    <label class="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-base-200 cursor-pointer">
+                        {{ choice.tag }}
+                        <span>{{ choice.data.instance.date|thai_date }}{% if choice.data.instance.note %} <span class="text-gray-400 text-sm">— {{ choice.data.instance.note }}</span>{% endif %}</span>
+                    </label>
+                    {% empty %}
+                    <p class="text-gray-500">ยังไม่มีวันนิเทศให้เลือก</p>
+                    {% endfor %}
+                    {% for e in form.available_days.errors %}<p class="text-error text-sm">{{ e }}</p>{% endfor %}
+                </fieldset>
+
+                <fieldset>
+                    <legend class="font-bold mb-2">รูปแบบที่สะดวก</legend>
+                    {% if online_only %}
+                        <div class="badge badge-warning p-3">ออนไลน์</div>
+                        <p class="text-sm text-gray-500 mt-1">บริษัทของคุณนิเทศได้เฉพาะออนไลน์ในรอบนี้</p>
+                    {% else %}
+                        <div class="flex flex-wrap gap-4">
+                        {% for choice in form.preferred_mode %}
+                            <label class="flex items-center gap-2 cursor-pointer">{{ choice.tag }} {{ choice.choice_label }}</label>
+                        {% endfor %}
+                        </div>
+                    {% endif %}
+                </fieldset>
+
+                <div>
+                    <label class="font-bold" for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
+                    {{ form.note }}
+                </div>
+
+                <div class="card-actions justify-end">
+                    <button type="submit" class="btn btn-primary text-white">บันทึกวันที่สะดวก</button>
+                </div>
+            </form>
+        </div>
+        {% elif not appointment %}
+            <div role="alert" class="alert"><span>ยังไม่มีประกาศรอบนิเทศ</span></div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

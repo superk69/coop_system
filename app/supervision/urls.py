@@ -1,5 +1,9 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
+
+from . import views_student
 
 app_name = "supervision"
 
-urlpatterns = []
+urlpatterns = [
+    path("student/", views_student.StudentSupervisionView.as_view(), name="student"),
+]

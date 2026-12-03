@@ -108,3 +108,12 @@ def record_result(appointment, comment):
     appointment.supervised_at = timezone.now()
     appointment.save(update_fields=["status", "result_comment", "supervised_at", "updated_at"])
     return appointment
+
+
+def latest_appointment(job_application):
+    """Appointment to show the student: the one in the open round, else the latest non-cancelled one."""
+    if job_application is None:
+        return None
+    return (active_appointment(job_application, open_round())
+            or SupervisionAppointment.objects.filter(job_application=job_application)
+            .exclude(status=AppointmentStatus.CANCELLED).order_by("-day__date").first())

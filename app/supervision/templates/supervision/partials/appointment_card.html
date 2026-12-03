@@ -1,0 +1,28 @@
+{% load supervision_tags %}
+{# Student-facing appointment card. Never render appointment.result_comment here. #}
+<div class="card bg-white shadow-xl border border-base-200 {% if appointment.status == 'DONE' %}border-l-4 border-l-success{% else %}border-l-4 border-l-primary{% endif %}">
+    <div class="card-body">
+        <div class="flex items-center justify-between gap-2">
+            <h2 class="card-title text-gray-700">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                นัดนิเทศของฉัน
+            </h2>
+            <span class="badge {% if appointment.status == 'DONE' %}badge-success{% else %}badge-primary{% endif %} text-white">{{ appointment.get_status_display }}</span>
+        </div>
+        <div class="text-2xl font-bold text-gray-800 mt-2">{{ appointment.day.date|thai_date }}</div>
+        <div class="text-lg text-gray-600">เวลา {{ appointment.time|time:"H:i" }} น. · {{ appointment.get_mode_display }}</div>
+        {% if appointment.mode == 'ONLINE' %}
+            {% if appointment.meeting_link %}
+            <a href="{{ appointment.meeting_link }}" target="_blank" rel="noopener" class="link link-primary break-all">{{ appointment.meeting_link }}</a>
+            {% else %}
+            <p class="text-sm text-gray-500">ลิงก์ประชุม: อาจารย์จะแจ้งภายหลัง</p>
+            {% endif %}
+            {% if appointment.online_staff_name %}<p class="text-sm text-gray-500">ผู้นิเทศ: {{ appointment.online_staff_name }}</p>{% endif %}
+        {% elif appointment.location %}
+            <p class="text-sm text-gray-500 whitespace-pre-line">สถานที่: {{ appointment.location }}</p>
+        {% endif %}
+        {% if show_link %}
+        <div class="card-actions justify-end mt-2"><a href="{% url 'supervision:student' %}" class="btn btn-sm btn-ghost">ดูรายละเอียด</a></div>
+        {% endif %}
+    </div>
+</div>

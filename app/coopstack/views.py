@@ -174,6 +174,8 @@ def download_application_form(request, job_id):
 class StudentBaseView(LoginRequiredMixin, View):
     """ Base Class สำหรับตรวจสอบว่าเป็นนักศึกษาจริงไหม """
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
         if request.user.role != User.Role.STUDENT:
             messages.warning(request, "ไม่มีสิทธิ์เข้าถึงหน้านี้")
             return redirect('home')
@@ -221,7 +223,9 @@ class StudentDashboardView(StudentBaseView):
                 step = 4
                 status_text = "เสร็จสิ้นการฝึกงาน"
 
+        from supervision.services import latest_appointment
         return render(request, 'student/dashboard.html', {
+            'supervision_appointment': latest_appointment(job_app),
             'student': student,
             'job_app': job_app,
             'training_hours': training_hours,
@@ -450,6 +454,8 @@ class StudentWeeklyReportView(StudentBaseView):
 
 class TeacherBaseView(LoginRequiredMixin, View):
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
         if request.user.role != User.Role.TEACHER:
             return redirect('home')
         return super().dispatch(request, *args, **kwargs)
@@ -1233,6 +1239,8 @@ def auto_generate_accounts(request):
 
 class CompanyBaseView(LoginRequiredMixin, View):
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
         if request.user.role != User.Role.COMPANY:
             return redirect('home')
         return super().dispatch(request, *args, **kwargs)
