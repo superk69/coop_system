@@ -130,3 +130,14 @@ class ReportPageTests(StudentMobileTestCase):
         html = self.client.get(reverse("student-report")).content.decode()
         self.assertRegex(html, r'<details id="report-form"[^>]*>')
         self.assertIn("ส่งรายงานสัปดาห์ที่ 4", html)
+
+
+class DashboardTests(StudentMobileTestCase):
+    def test_dashboard_heading_thai(self):
+        r = self.client.get(reverse("student-dashboard"))
+        self.assertContains(r, "ภาพรวมของฉัน")
+        self.assertNotContains(r, "Dashboard Student")
+        self.assertNotContains(r, '<span class="text-primary">Student</span>')
+
+    def test_dashboard_stepper_vertical_on_mobile(self):
+        self.assertContains(self.client.get(reverse("student-dashboard")), "steps-vertical")

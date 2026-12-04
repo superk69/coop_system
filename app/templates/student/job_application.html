@@ -80,7 +80,7 @@
                 </div>
             {% if active_job.status == 'PENDING' or active_job.status == 'APPROVED' %}
                 <div class=" p-2 flex flex-col md:flex-row gap-8 items-center justify-end ">
-                    <button class="btn btn-outline btn-error btn-sm gap-2 hover:shadow-md"
+                    <button class="btn min-h-11 h-auto btn-outline btn-error btn-sm gap-2 hover:shadow-md"
                             hx-get="{% url 'get-cancel-job-modal' active_job.id %}"
                             hx-target="#modal_container">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -233,10 +233,10 @@
 
                         <div>
                             <h3 class="text-lg font-bold text-primary mb-4 flex items-center gap-2">
-                                <span class="badge badge-primary badge-md">3</span> ข้อมูลที่พักและผู้ติดต่อฉุกเฉิน
+                                <span class="badge badge-primary badge-md">4</span> ข้อมูลที่พักและผู้ติดต่อฉุกเฉิน
                             </h3>
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div class="form-control col-span-3">
+                                <div class="form-control md:col-span-3">
                                     <label class="label">
                                         <span class="label-text font-bold">ที่อยู่ที่พัก <span class="text-error">*</span></span>
                                     </label>
@@ -265,7 +265,7 @@
                         </div>
 
                         <div class="card-actions justify-end mt-8 pt-4 border-t border-base-200">
-                            <button type="submit" class="btn btn-primary btn-wide text-lg">
+                            <button type="submit" class="btn btn-primary w-full sm:w-auto sm:btn-wide text-lg min-h-12">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                 ยืนยันการสมัครงาน
                             </button>

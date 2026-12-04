@@ -39,7 +39,7 @@
                 <fieldset>
                     <legend class="font-bold mb-2">วันที่สะดวก (เลือกได้หลายวัน)</legend>
                     {% for choice in form.available_days %}
-                    <label class="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-base-200 cursor-pointer">
+                    <label class="flex items-center gap-3 min-h-11 py-2 px-3 rounded-lg hover:bg-base-200 cursor-pointer">
                         {{ choice.tag }}
                         <span>{{ choice.choice_label }}</span>
                     </label>
@@ -57,7 +57,7 @@
                     {% else %}
                         <div class="flex flex-wrap gap-4">
                         {% for choice in form.preferred_mode %}
-                            <label class="flex items-center gap-2 cursor-pointer">{{ choice.tag }} {{ choice.choice_label }}</label>
+                            <label class="flex items-center gap-2 min-h-11 cursor-pointer">{{ choice.tag }} {{ choice.choice_label }}</label>
                         {% endfor %}
                         </div>
                     {% endif %}
@@ -69,7 +69,7 @@
                 </div>
 
                 <div class="card-actions justify-end">
-                    <button type="submit" class="btn btn-primary text-white">บันทึกวันที่สะดวก</button>
+                    <button type="submit" class="btn btn-primary text-white min-h-11 w-full sm:w-auto">บันทึกวันที่สะดวก</button>
                 </div>
             </form>
         </div>
