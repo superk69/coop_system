@@ -94,11 +94,11 @@
 
                     <div class="flex items-center gap-4 mb-2">
                         <div class="flex-1">
-                            <progress class="progress progress-primary w-full h-3" value="{{ reports.count }}" max="16"></progress>
+                            <progress class="progress progress-primary w-full h-3" value="{{ reports.count }}" max="{{ required_weeks }}"></progress>
                         </div>
                         <div class="text-right whitespace-nowrap">
                             <span class="text-2xl font-bold text-gray-800">{{ reports.count }}</span>
-                            <span class="text-gray-400 text-sm">/ 16</span>
+                            <span class="text-gray-400 text-sm">/ {{ required_weeks }}</span>
                         </div>
                     </div>
 

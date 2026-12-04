@@ -42,7 +42,7 @@
                         <div class="relative inline-flex items-center justify-center">
                             <div class="radial-progress text-primary/10" style="--value:100; --size:10rem;"></div>
                             <div class="radial-progress text-info" 
-                                 style="--value:{% widthratio reports.count 16 100 %}; --size:10rem; --thickness: 1rem;">
+                                 style="--value:{% widthratio reports.count required_weeks 100 %}; --size:10rem; --thickness: 1rem;">
                                 <div class="text-center text-gray-800">
                                     <span class="text-5xl font-bold font-mono block">{{ reports.count }}</span>
                                     <span class="text-xs text-gray-400 font-bold uppercase">ฉบับ</span>
@@ -54,10 +54,10 @@
                     <div class="w-full space-y-2">
                         <div class="flex justify-between text-sm font-medium">
                             <span class="text-gray-500">ความคืบหน้า (โดยประมาณ)</span>
-                            <span class="text-gray-800">{{ reports.count }} / 16 สัปดาห์</span>
+                            <span class="text-gray-800">{{ reports.count }} / {{ required_weeks }} สัปดาห์</span>
                         </div>
                         <progress class="progress w-full h-2 bg-base-200 progress-info" 
-                                  value="{{ reports.count }}" max="16"></progress>
+                                  value="{{ reports.count }}" max="{{ required_weeks }}"></progress>
                     </div>
 
                     <div class="card-actions w-full mt-6">

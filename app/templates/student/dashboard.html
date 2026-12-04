@@ -165,15 +165,13 @@
                 </h2>
                 
                 <div class="py-4 text-center">
-                    <span class="font-mono text-6xl font-bold text-info">
-                        {{ report_count|default:"0" }}
-                    </span>
-                    <span class="text-gray-400 text-xl font-medium">ฉบับ</span>
+                    <span id="dashboard-report-count" class="font-mono text-6xl font-bold text-info">{{ reports_count|default:"0" }}</span>
+                    <span class="text-gray-400 text-xl font-medium">/ {{ required_weeks }} ฉบับ</span>
                     <p class="text-gray-500 text-sm mt-2">ที่ส่งเข้าระบบแล้ว</p>
                 </div>
 
                 <div class="w-full bg-base-200 rounded-full h-2.5 mb-4">
-                    <div class="bg-info h-2.5 rounded-full" style="width: {{ report_count|mul:6.25 }}%"></div> 
+                    <div class="bg-info h-2.5 rounded-full" style="width: {% widthratio reports_count required_weeks 100 %}%"></div> 
                     </div>
 
                 <div class="card-actions mt-auto">

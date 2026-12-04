@@ -1,6 +1,8 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.core.paginator import Paginator
+
+from .constants import REQUIRED_WEEKS
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -230,6 +232,7 @@ class StudentDashboardView(StudentBaseView):
             'job_app': job_app,
             'training_hours': training_hours,
             'reports_count': reports_count,
+            'required_weeks': REQUIRED_WEEKS,
             'step': step,
             'current_status_text': status_text,
         })
@@ -420,6 +423,7 @@ class StudentWeeklyReportView(StudentBaseView):
             'job': job,
             'reports': reports,
             'next_week_number': reports.count() + 1,
+            'required_weeks': REQUIRED_WEEKS,
             'form': form
         })
     
@@ -570,8 +574,7 @@ def get_student_detail_modal(request, student_id):
     if not job:
         job = JobApplication.objects.filter(student=student).order_by('-created_at').first()
 
-    # 3. ข้อมูลรายงาน (Weekly Report) (สมมติเป้าหมายคือ 16 สัปดาห์)
-    REQUIRED_WEEKS = 16
+    # 3. ข้อมูลรายงาน (Weekly Report)
     report_count = 0
     if job:
         report_count = WeeklyReport.objects.filter(job_application=job, status='ACKNOWLEDGED').count()
@@ -595,7 +598,8 @@ def get_student_detail_modal(request, student_id):
             'required': REQUIRED_WEEKS,
             'percent': int(report_percent)
         },
-        'eval': evaluation
+        'eval': evaluation,
+        'required_weeks': REQUIRED_WEEKS,
     }
     
     return render(request, 'teacher/partials/student_detail_modal.html', context)
