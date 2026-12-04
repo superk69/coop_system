@@ -1,0 +1,1 @@
+<span class="badge whitespace-nowrap shrink-0 text-white {% if record.status == 'APPROVED' %}badge-success{% elif record.status == 'REJECTED' %}badge-error{% else %}badge-warning{% endif %}">{{ record.get_status_display }}</span>

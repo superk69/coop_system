@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% load mathfilters %}
+{% load supervision_tags %}
 {% block title %}บันทึกการอบรม{% endblock %}
 
 {% block content %}
@@ -76,69 +77,42 @@
             </div>
         </div>
 
-        <div class="lg:col-span-2 space-y-6">
-            
-            {% if total_hours < 30 %}
-            <div class="card bg-white shadow-lg border border-base-200">
-                <div class="card-body p-6">
-                    <h2 class="card-title text-lg text-gray-700 flex items-center gap-2 mb-4">
-                        <div class="bg-primary/10 p-2 rounded-lg text-primary">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
-                        </div>
-                        เพิ่มรายการอบรมใหม่
-                    </h2>
-                    
-                    <form method="post" enctype="multipart/form-data" class="space-y-4">
-                        {% csrf_token %}
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div class="form-control w-full">
-                                <label class="label"><span class="label-text font-bold">หัวข้อการอบรม</span></label>
-                                {{ form.topic }}
-                            </div>
-                            <div class="form-control w-full">
-                                <label class="label"><span class="label-text font-bold">วันที่อบรม</span></label>
-                                {{ form.date }}
-                                {% if form.date.errors %}
-                                <span class="text-error text-xs mt-1">{{ form.date.errors.0 }}</span>
-                                {% endif %}
-                            </div>
-                            <div class="form-control w-full">
-                                <label class="label"><span class="label-text font-bold">จำนวนชั่วโมง</span></label>
-                                {{ form.hours }}
-                                <label class="label">
-                                    <span class="label-text-alt text-gray-400">ไม่เกิน 8 ชม./วัน</span>
-                                </label>
-                            </div>
-                            <div class="form-control w-full">
-                                <label class="label"><span class="label-text font-bold">หลักฐาน (รูปภาพ/PDF)</span></label>
-                                {{ form.proof_file }}
-                            </div>
-                        </div>
+        <div class="lg:col-span-2 flex flex-col gap-6">
 
-                        <div class="flex justify-end pt-2">
-                            <button type="submit" class="btn btn-primary text-white shadow-md gap-2 w-full md:w-auto">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
-                                บันทึกข้อมูล
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-            {% endif %}
-
-            <div class="card bg-white shadow-lg border border-base-200">
+            {# History: phone = cards, lg+ = table. Shown before the form on phones. #}
+            <div class="card bg-white shadow-lg border border-base-200 order-1 lg:order-2">
                 <div class="card-body p-0">
                     <div class="p-5 border-b border-base-200 flex justify-between items-center">
                         <h3 class="font-bold text-gray-700 text-lg">ประวัติการอบรม</h3>
+                        <span class="badge badge-ghost">{{ history_list|length }} รายการ</span>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    <ul id="training-cards" class="lg:hidden divide-y divide-base-200">
+                        {% for record in history_list %}
+                        <li class="p-4 space-y-2">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="font-bold text-gray-800 break-words min-w-0">{{ record.topic }}</div>
+                                {% include "student/partials/training_status_badge.html" %}
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500">
+                                <span>{{ record.date|thai_date:False }}</span>
+                                <span>ได้ <b class="text-gray-800">{{ record.get_hours }}</b> / ขอ {{ record.hours }} ชม.</span>
+                                {% if record.proof_file %}<a href="{{ record.proof_file.url }}" target="_blank" rel="noopener" class="link link-primary inline-flex items-center min-h-11">ดูหลักฐาน</a>{% endif %}
+                            </div>
+                            {% if record.teacher_comment %}<p class="text-sm text-gray-500 bg-base-200/60 rounded-lg p-2">อาจารย์: {{ record.teacher_comment }}</p>{% endif %}
+                        </li>
+                        {% empty %}
+                        <li class="p-8 text-center text-gray-400">ยังไม่มีประวัติการอบรม</li>
+                        {% endfor %}
+                    </ul>
+
+                    <div class="hidden lg:block overflow-x-auto">
                         <table class="table table-zebra w-full">
-                            <thead class="bg-base-100 text-gray-500 uppercase text-xs">
+                            <thead class="bg-base-100 text-gray-500 text-xs">
                                 <tr>
                                     <th class="w-1/4">วันที่</th>
                                     <th class="w-1/3">หัวข้อ</th>
-                                    <th class="text-center">ชั่วโมงที่ได้ / ชั่วโมงที่ขอ </th>
+                                    <th class="text-center">ชั่วโมงที่ได้ / ชั่วโมงที่ขอ</th>
                                     <th class="text-center">สถานะ</th>
                                     <th class="text-right">หมายเหตุ</th>
                                 </tr>
@@ -146,70 +120,69 @@
                             <tbody class="text-sm">
                                 {% for record in history_list %}
                                 <tr class="hover:bg-base-50 transition-colors">
-                                    <td class="text-gray-500 font-mono">
-                                        {{ record.date|date:"d M Y" }}
-                                    </td>
+                                    <td class="text-gray-500">{{ record.date|thai_date:False }}</td>
                                     <td>
                                         <div class="font-bold text-gray-800">{{ record.topic }}</div>
-                                        {% if record.proof %}
-                                        <a href="{{ record.proof.url }}" target="_blank" class="link link-primary text-xs flex items-center gap-1 mt-1">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                                            ดูหลักฐาน
-                                        </a>
-                                        {% endif %}
+                                        {% if record.proof_file %}<a href="{{ record.proof_file.url }}" target="_blank" rel="noopener" class="link link-primary text-xs">ดูหลักฐาน</a>{% endif %}
                                     </td>
-                                    <td class="text-center">
-                                        <span class="font-bold text-lg">{{ record.get_hours }} / {{ record.hours }}</span>
-                                    </td>
-                                    <td class="text-center">
-                                        {% if record.status == 'APPROVED' %}
-                                            <div class="badge badge-success gap-1 text-white shadow-sm">
-                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-                                                อนุมัติ
-                                            </div>
-                                        {% elif record.status == 'REJECTED' %}
-                                            <div class="badge badge-error gap-1 text-white shadow-sm">
-                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                                                ไม่ผ่าน
-                                            </div>
-                                        {% else %}
-                                            <div class="badge badge-warning gap-1 text-white shadow-sm">
-                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                                รอตรวจ
-                                            </div>
-                                        {% endif %}
-                                    </td>
-                                    <td class="text-right text-gray-400 text-xs italic max-w-[150px] truncate" title="{{ record.teacher_comment }}">
-                                        {{ record.teacher_comment|default:"-" }}
-                                    </td>
+                                    <td class="text-center"><span class="font-bold text-lg">{{ record.get_hours }} / {{ record.hours }}</span></td>
+                                    <td class="text-center">{% include "student/partials/training_status_badge.html" %}</td>
+                                    <td class="text-right text-gray-400 text-xs italic max-w-[150px] truncate" title="{{ record.teacher_comment }}">{{ record.teacher_comment|default:"-" }}</td>
                                 </tr>
                                 {% empty %}
-                                <tr>
-                                    <td colspan="5" class="py-10 text-center">
-                                        <div class="flex flex-col items-center justify-center text-gray-300">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                                            </svg>
-                                            <span>ยังไม่มีประวัติการอบรม</span>
-                                        </div>
-                                    </td>
-                                </tr>
+                                <tr><td colspan="5" class="py-10 text-center text-gray-300">ยังไม่มีประวัติการอบรม</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
                 </div>
-                {% if is_paginated %}
-                <div class="p-4 border-t border-base-200 flex justify-center">
-                    <div class="join">
-                        <button class="join-item btn btn-sm">«</button>
-                        <button class="join-item btn btn-sm btn-active">1</button>
-                        <button class="join-item btn btn-sm">2</button>
-                        <button class="join-item btn btn-sm">»</button>
-                    </div>
-                </div>
-                {% endif %}
             </div>
+
+            {% if total_hours < 30 %}
+            {# Add form: collapsed behind a button on phones, always open on lg+ (see script below). #}
+            <details id="training-form" class="card bg-white shadow-lg border border-base-200 order-2 lg:order-1 group"{% if form.errors %} open{% endif %}>
+                <summary class="btn btn-primary text-white w-full min-h-12 rounded-box list-none lg:hidden group-open:rounded-b-none">
+                    + เพิ่มรายการอบรม
+                </summary>
+                <div class="card-body p-6">
+                    <h2 class="card-title text-lg text-gray-700 mb-2 hidden lg:flex">เพิ่มรายการอบรมใหม่</h2>
+                    {% if form.non_field_errors %}<div class="alert alert-error text-white text-sm">{{ form.non_field_errors }}</div>{% endif %}
+                    <form method="post" enctype="multipart/form-data" class="space-y-4">
+                        {% csrf_token %}
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="form-control w-full">
+                                <label class="label"><span class="label-text font-bold">หัวข้อการอบรม</span></label>
+                                {{ form.topic }}
+                                {% for e in form.topic.errors %}<span class="text-error text-sm mt-1">{{ e }}</span>{% endfor %}
+                            </div>
+                            <div class="form-control w-full">
+                                <label class="label"><span class="label-text font-bold">วันที่อบรม</span></label>
+                                {{ form.date }}
+                                {% for e in form.date.errors %}<span class="text-error text-sm mt-1">{{ e }}</span>{% endfor %}
+                            </div>
+                            <div class="form-control w-full">
+                                <label class="label"><span class="label-text font-bold">จำนวนชั่วโมง</span></label>
+                                {{ form.hours }}
+                                <span class="text-sm text-gray-400 mt-1">ไม่เกิน 8 ชม./วัน</span>
+                                {% for e in form.hours.errors %}<span class="text-error text-sm mt-1">{{ e }}</span>{% endfor %}
+                            </div>
+                            <div class="form-control w-full">
+                                <label class="label"><span class="label-text font-bold">หลักฐาน (รูปภาพ/PDF)</span></label>
+                                {{ form.proof_file }}
+                                {% for e in form.proof_file.errors %}<span class="text-error text-sm mt-1">{{ e }}</span>{% endfor %}
+                            </div>
+                        </div>
+                        <div class="flex justify-end pt-2">
+                            <button type="submit" class="btn btn-primary text-white shadow-md w-full md:w-auto min-h-12">บันทึกข้อมูล</button>
+                        </div>
+                    </form>
+                </div>
+            </details>
+            <script>
+                // On large screens the add form is always visible (like before); on phones it starts collapsed.
+                if (window.matchMedia('(min-width: 1024px)').matches) document.getElementById('training-form').open = true;
+            </script>
+            {% endif %}
         </div>
     </div>
 </div>

@@ -288,7 +288,7 @@ class StudentTrainingView(StudentBaseView):
         
         # กรณี Form Error
         records = TrainingRecord.objects.filter(student=request.user.student_profile).order_by('-date')
-        total_hours = records.filter(status='APPROVED').aggregate(Sum('hours'))['hours__sum'] or 0
+        total_hours = records.filter(status='APPROVED').aggregate(Sum('get_hours'))['get_hours__sum'] or 0
         context = {
             'history_list': records,
             'total_hours': total_hours,

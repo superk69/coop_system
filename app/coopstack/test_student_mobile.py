@@ -51,3 +51,46 @@ class BottomNavOnlyForStudentsTests(SupervisionTestCase):
         from supervision.tests.factories import make_teacher
         self.assertNotIn('id="student-bottom-nav"', self._render_base(None))
         self.assertNotIn('id="student-bottom-nav"', self._render_base(make_teacher()))
+
+
+class TrainingPageTests(StudentMobileTestCase):
+    URL = "/student/training/"
+
+    def _record(self, topic, status, hours=10, get_hours=0):
+        from django.utils import timezone
+
+        from coopstack.models import TrainingRecord
+        return TrainingRecord.objects.create(student=self.student, topic=topic, date=timezone.localdate(),
+                                             hours=hours, get_hours=get_hours, proof_file="x.pdf", status=status)
+
+    def _cards(self, response):
+        html = response.content.decode()
+        m = re.search(r'<ul id="training-cards".*?</ul>', html, re.S)
+        self.assertIsNotNone(m, "training cards missing")
+        return m.group(0)
+
+    def test_training_cards_show_full_topic_and_status(self):
+        long_topic = "การอบรมเตรียมความพร้อมก่อนออกปฏิบัติงานสหกิจศึกษา " * 3
+        a = self._record(long_topic.strip(), "APPROVED", get_hours=10)
+        r = self._record("หัวข้อสอง", "REJECTED")
+        cards = self._cards(self.client.get(reverse("student-training")))
+        self.assertIn(long_topic.strip(), cards)
+        self.assertIn(a.get_status_display(), cards)
+        self.assertIn(r.get_status_display(), cards)
+
+    def test_training_form_collapsed_by_default(self):
+        html = self.client.get(reverse("student-training")).content.decode()
+        tag = re.search(r'<details id="training-form"[^>]*>', html)
+        self.assertIsNotNone(tag)
+        self.assertNotIn(" open", tag.group(0))
+
+    def test_form_errors_render_form_open(self):
+        html = self.client.post(reverse("student-training"), {"topic": ""}).content.decode()
+        tag = re.search(r'<details id="training-form"[^>]*>', html)
+        self.assertIsNotNone(tag)
+        self.assertIn(" open", tag.group(0))
+
+    def test_training_error_path_total_uses_granted_hours(self):
+        self._record("ได้ 6 จาก 10", "APPROVED", hours=10, get_hours=6)
+        r = self.client.post(reverse("student-training"), {"topic": ""})
+        self.assertEqual(r.context["total_hours"], 6)
