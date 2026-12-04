@@ -129,7 +129,7 @@
             {% if job.status != 'COMPLETED' and job.status != 'CANCELLED' %}
             {# Submit form: collapsed behind a button on phones, always open on lg+ (see script below). #}
             <details id="report-form" class="card bg-white shadow-lg border border-base-200 order-2 lg:order-1 group"{% if form.errors %} open{% endif %}>
-                <summary class="btn btn-primary text-white w-full min-h-12 rounded-box list-none lg:hidden group-open:rounded-b-none">
+                <summary class="btn btn-primary text-white w-full min-h-12 rounded-box list-none lg:group-open:hidden group-open:rounded-b-none">
                     + ส่งรายงานสัปดาห์ที่ {{ next_week_number }}
                 </summary>
                 <div class="card-body p-6">
@@ -165,7 +165,14 @@
             </details>
             <script>
                 // On large screens the form is always visible (like before); on phones it starts collapsed.
-                if (window.matchMedia('(min-width: 1024px)').matches) document.getElementById('report-form').open = true;
+                (function () {
+                    const form = document.getElementById('report-form');
+                    const wide = window.matchMedia('(min-width: 1024px)');
+                    const openIfWide = () => { if (wide.matches) form.open = true; };
+                    openIfWide();
+                    wide.addEventListener('change', openIfWide);  // e.g. tablet rotated to landscape
+                    {% if form.errors %}form.scrollIntoView({ block: 'start' });{% endif %}
+                })();
             </script>
             {% endif %}
         </div>

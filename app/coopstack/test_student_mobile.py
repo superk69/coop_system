@@ -141,3 +141,17 @@ class DashboardTests(StudentMobileTestCase):
 
     def test_dashboard_stepper_vertical_on_mobile(self):
         self.assertContains(self.client.get(reverse("student-dashboard")), "steps-vertical")
+
+
+class ReviewFixTests(StudentMobileTestCase):
+    def test_training_errors_scroll_form_into_view(self):
+        html = self.client.post(reverse("student-training"), {"topic": ""}).content.decode()
+        self.assertIn("form.scrollIntoView", html)
+        self.assertNotIn("form.scrollIntoView", self.client.get(reverse("student-training")).content.decode())
+
+    def test_collapsed_form_summary_reachable_on_desktop(self):
+        for url in ["student-training", "student-report"]:
+            html = self.client.get(reverse(url)).content.decode()
+            summary = re.search(r'<summary class="([^"]*)"', html).group(1).split()
+            self.assertNotIn("lg:hidden", summary, url)
+            self.assertIn("lg:group-open:hidden", summary, url)
