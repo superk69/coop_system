@@ -70,7 +70,7 @@
     <div class="drawer lg:drawer-open">
         <input id="my-drawer-2" type="checkbox" class="drawer-toggle" />
         
-        <div class="drawer-content flex flex-col p-4 md:p-8">
+        <div class="drawer-content flex flex-col p-4 md:p-8 pb-24 lg:pb-8">
             {% block content %}
             {% endblock %}
         </div>
@@ -127,6 +127,10 @@
     </div>
 
     <div id="modal_container" class="relative z-[9999]"></div>
+
+    {% if request.user.is_authenticated and request.user.role == 'STUDENT' %}
+    {% include "partials/student_bottom_nav.html" %}
+    {% endif %}
     
     {% block extra_js %}{% endblock %}
 </body>
