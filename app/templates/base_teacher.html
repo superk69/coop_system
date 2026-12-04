@@ -17,16 +17,15 @@
 
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Sarabun', 'sans-serif'] }
-                }
-            }
+    <!-- Tailwind v4 config: set fonts with @theme (v3's `tailwind.config` global does not exist in v4) -->
+    <style type="text/tailwindcss">
+        @theme {
+            --font-sans: "Sarabun", sans-serif;
         }
-        // Config CSRF for Django + HTMX
-        document.body.addEventListener('htmx:configRequest', (event) => {
+    </style>
+    <script>
+        // HTMX: send Django's CSRF token with every request (document exists while <head> runs; body does not)
+        document.addEventListener('htmx:configRequest', (event) => {
             event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
         });
     </script>
