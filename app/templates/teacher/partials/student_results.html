@@ -1,130 +1,81 @@
+{# Teacher overview table: one row per student (rows come from coopstack.overview.build_rows). #}
 <div class="overflow-x-auto">
-    <table class="table table-zebra w-full">
+    <table class="table table-sm md:table-md w-full">
         <thead class="bg-success/10 text-gray-700 text-sm">
             <tr>
-                <th class="py-4 pl-6 text-left">รหัสนักศึกษา</th>
-                <th class="py-4 text-left">ชื่อ-สกุล</th>
-                <th class="py-4 text-center">ปีการศึกษา</th>
-                <th class="py-4 text-center">สถานะปัจจุบัน</th>
-                <th class="py-4 text-center">ดำเนินการ</th>
+                <th class="py-4 pl-6">รหัส</th>
+                <th>ชื่อ-สกุล</th>
+                <th>บริษัท</th>
+                <th class="text-center">อบรม</th>
+                <th class="min-w-36">รายงาน</th>
+                <th class="text-center">นิเทศ</th>
+                <th class="text-center">ประเมิน</th>
+                <th class="text-center"></th>
             </tr>
         </thead>
         <tbody>
-            {% for s in students %}
-            <tr class="hover border-b border-base-200 transition-colors">
-                <td class="pl-6 font-mono font-bold text-primary">
-                    {{ s.student_code }}
+            {% for row in rows %}
+            {% with s=row.student %}
+            <tr class="hover border-b border-base-200 cursor-pointer"
+                hx-get="{% url 'get-student-detail-modal' s.id %}" hx-target="#modal-container" hx-swap="innerHTML">
+                <td class="pl-6 font-mono font-bold text-primary whitespace-nowrap">{{ s.student_code }}</td>
+                <td class="min-w-40">
+                    <div class="font-medium text-gray-800">{{ s.firstname }} {{ s.lastname }}</div>
+                    <span class="badge badge-sm whitespace-nowrap mt-1
+                        {% if row.status_key == 'active' %}badge-info text-white{% elif row.status_key == 'done' %}badge-success text-white{% elif row.status_key == 'pending' %}badge-warning{% elif row.status_key == 'rejected' %}badge-error text-white{% else %}badge-ghost{% endif %}">{{ row.status_label }}</span>
                 </td>
-
+                <td class="max-w-56 text-gray-700">{{ row.company_name|default:"—" }}</td>
+                <td class="text-center whitespace-nowrap {% if row.training_hours >= required_hours %}text-success font-bold{% else %}text-gray-600{% endif %}">
+                    {{ row.training_hours }}/{{ required_hours }}{% if row.training_hours >= required_hours %} ✓{% endif %}
+                </td>
                 <td>
-                    <div class="flex items-center gap-3">
-                        <div class="font-medium text-gray-700">
-                            {{ s.user.get_full_name }}
-                        </div>
+                    {% if row.status_key == 'active' or row.status_key == 'done' %}
+                    <div class="flex items-center gap-2 whitespace-nowrap text-sm">
+                        <span>ส่ง {{ row.reports_sent }}/{{ required_weeks }}</span>
+                        {% if row.reports_pending %}<span class="badge badge-warning badge-sm whitespace-nowrap">รอตรวจ {{ row.reports_pending }}</span>{% endif %}
                     </div>
+                    <progress class="progress progress-info w-28 h-1.5" value="{{ row.reports_sent }}" max="{{ required_weeks }}"></progress>
+                    {% else %}<span class="text-gray-400">—</span>{% endif %}
                 </td>
-
-                <td class="text-center font-medium text-gray-600">
-                    {{ s.display_year|default:"-" }}
+                <td class="text-center whitespace-nowrap text-sm {% if row.supervision_label == 'นิเทศแล้ว' %}text-success font-bold{% elif row.supervision_label == 'ยังไม่นัด' %}text-warning{% endif %}">
+                    {{ row.supervision_label }}{% if row.supervision_online %} <span class="badge badge-ghost badge-sm">ออนไลน์</span>{% endif %}
                 </td>
-
+                <td class="text-center whitespace-nowrap text-sm">
+                    {% if row.evaluation_score is not None %}<span class="font-bold">{{ row.evaluation_score }}</span>{% if row.evaluation_approved %} <span class="text-success" title="อาจารย์รับรองแล้ว">✓</span>{% endif %}
+                    {% else %}<span class="{% if row.evaluation_label == '—' %}text-gray-400{% else %}text-gray-600{% endif %}">{{ row.evaluation_label }}</span>{% endif %}
+                </td>
                 <td class="text-center">
-                    {% if s.job_status == 'COMPLETED' %}
-                        <div class="badge badge-success text-white gap-1 shadow-sm">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-                            ฝึกงานเสร็จสิ้น
-                        </div>
-                    {% elif s.job_status == 'APPROVED' %}
-                        <div class="badge badge-info text-white gap-1 shadow-sm">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                            กำลังฝึกงาน
-                        </div>
-                    {% elif s.job_status == 'PENDING' %}
-                        <div class="badge badge-warning text-white gap-1 shadow-sm">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                            รออนุมัติฝึกงาน
-                        </div>
-                    {% else %}
-                        <div class="badge badge-accent text-white gap-1 shadow-sm">
-                        {% if s.training_hours >= 30 %}
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                </svg>
-                                อบรมครบ ({{ s.training_hours }} ชม.)
-                        {% else %}
-                                📚 กำลังอบรม ({{ s.training_hours }}/30)
-                        {% endif %}
-                        </div>
-                    {% endif %}
-                </td>
-
-                <td class="text-center">
-                    <button class="btn btn-sm btn-outline text-primary hover:bg-primary hover:text-white transition-all gap-2" 
-                            hx-get="{% url 'get-student-detail-modal' s.id %}"
-                            hx-target="#modal-container"
-                            hx-swap="innerHTML">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                        ดูข้อมูล
-                    </button>
+                    <button type="button" class="btn btn-sm btn-outline text-primary whitespace-nowrap hover:bg-primary hover:text-white"
+                            hx-get="{% url 'get-student-detail-modal' s.id %}" hx-trigger="click consume" hx-target="#modal-container" hx-swap="innerHTML">ดูข้อมูล</button>
                 </td>
             </tr>
+            {% endwith %}
             {% empty %}
-            <tr>
-                <td colspan="5" class="text-center py-10 text-gray-400 bg-base-100/50">
-                    <div class="flex flex-col items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 opacity-20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                        <span>ไม่พบข้อมูลนักศึกษา</span>
-                    </div>
-                </td>
-            </tr>
+            <tr><td colspan="8" class="text-center py-10 text-gray-400">ไม่พบข้อมูลนักศึกษา</td></tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
 
-{% if page_obj.has_other_pages %}
-<div class="p-4 flex flex-col sm:flex-row justify-between items-center border-t border-base-200 bg-base-50 gap-4">
-    
-    <div class="text-xs text-gray-500">
-        แสดง {{ page_obj.start_index }} - {{ page_obj.end_index }} จาก {{ page_obj.paginator.count }} รายการ
+<div class="flex flex-col md:flex-row justify-between items-center gap-3 p-4 border-t border-base-200">
+    <div class="text-sm text-gray-500">
+        {% if page_obj.paginator.count %}แสดง {{ page_obj.start_index }}–{{ page_obj.end_index }} จาก {{ page_obj.paginator.count }} คน{% else %}0 คน{% endif %}
     </div>
-
-    <div class="join shadow-sm">
-        
+    {% if page_obj.has_other_pages %}
+    <div class="join">
         {% if page_obj.has_previous %}
-            <button class="join-item btn btn-sm btn-outline bg-white hover:bg-base-200 border-base-300" 
-                    hx-get="{% url 'teacher-dashboard' %}?page={{ page_obj.previous_page_number }}&q={{ search_query }}&year={{ year_filter }}" 
-                    hx-target="#student-results">
-                «
-            </button>
-        {% else %}
-            <button class="join-item btn btn-sm btn-outline btn-disabled bg-base-100 border-base-200">«</button>
+        <button class="join-item btn btn-sm" hx-get="{% url 'teacher-dashboard' %}?page={{ page_obj.previous_page_number }}&{{ querystring }}" hx-target="#student-results">«</button>
         {% endif %}
-
         {% for num in page_obj.paginator.page_range %}
             {% if page_obj.number == num %}
-                <button class="join-item btn btn-sm btn-active btn-primary text-white border-primary pointer-events-none">
-                    {{ num }}
-                </button>
+            <button class="join-item btn btn-sm btn-active">{{ num }}</button>
             {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
-                <button class="join-item btn btn-sm btn-outline bg-white hover:bg-base-200 border-base-300 text-gray-600"
-                        hx-get="{% url 'teacher-dashboard' %}?page={{ num }}&q={{ search_query }}&year={{ year_filter }}"
-                        hx-target="#student-results">
-                    {{ num }}
-                </button>
+            <button class="join-item btn btn-sm" hx-get="{% url 'teacher-dashboard' %}?page={{ num }}&{{ querystring }}" hx-target="#student-results">{{ num }}</button>
             {% endif %}
         {% endfor %}
-
         {% if page_obj.has_next %}
-            <button class="join-item btn btn-sm btn-outline bg-white hover:bg-base-200 border-base-300" 
-                    hx-get="{% url 'teacher-dashboard' %}?page={{ page_obj.next_page_number }}&q={{ search_query }}&year={{ year_filter }}" 
-                    hx-target="#student-results">
-                »
-            </button>
-        {% else %}
-            <button class="join-item btn btn-sm btn-outline btn-disabled bg-base-100 border-base-200">»</button>
+        <button class="join-item btn btn-sm" hx-get="{% url 'teacher-dashboard' %}?page={{ page_obj.next_page_number }}&{{ querystring }}" hx-target="#student-results">»</button>
         {% endif %}
-        
     </div>
+    {% endif %}
 </div>
-{% endif %}

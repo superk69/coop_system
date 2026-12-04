@@ -2,7 +2,10 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.core.paginator import Paginator
 
-from .constants import REQUIRED_WEEKS
+from . import overview
+from .constants import REQUIRED_TRAINING_HOURS, REQUIRED_WEEKS
+
+OVERVIEW_PER_PAGE_OPTIONS = [25, 50, 100]
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -500,53 +503,39 @@ class TeacherDashboardView(TeacherBaseView):
                 except ValueError:
                     pass # กรณีค่า year ไม่ถูกต้อง
             
-        # 4. Pagination (แบ่งหน้า ทีละ 5 คน ตามไฟล์ต้นฉบับ)
-        paginator = Paginator(students, 5)
-        page_number = request.GET.get('page')
-        page_obj = paginator.get_page(page_number)
+        # 4. สถานะ + จำนวนต่อหน้า (ค่าที่ไม่รู้จัก → ค่าเริ่มต้น)
+        status = request.GET.get('status', 'all')
+        if status not in dict(overview.STATUS_FILTERS):
+            status = 'all'
+        try:
+            per_page = int(request.GET.get('per_page', 25))
+        except (TypeError, ValueError):
+            per_page = 25
+        if per_page not in OVERVIEW_PER_PAGE_OPTIONS:
+            per_page = 25
 
+        students = overview.filter_by_status(
+            overview.annotate_display_job(students.select_related('user').distinct()), status)
+        paginator = Paginator(students, per_page)
+        page_obj = paginator.get_page(request.GET.get('page'))
+        rows = overview.build_rows(page_obj.object_list)
 
-        for s in page_obj:
-            # 1. ดึงใบสมัครงานล่าสุด
-            job = JobApplication.objects.filter(student=s).order_by('-created_at').first()
-            s.latest_job = job
-            
-            # ค่า Default ให้แสดงปีการศึกษาตามทะเบียนนักศึกษาไปก่อน (ถ้ายังไม่มีงาน)
-            s.display_year = 'ยังไม่สมัครงาน'
-            
-            if job:
-                s.job_status = job.status
-                
-                # --- [LOGIC ใหม่] คำนวณปีการศึกษาสำหรับคนที่ APPROVED ---
-                if job.status == 'COMPLETED':
-                    s.display_year = job.academic_year
-                elif job.status == 'APPROVED' and job.start_date:
-                    s.display_year = job.academic_year
-                    # หา Current Week (เหมือนเดิม)
-                    last_report = WeeklyReport.objects.filter(job_application=job).order_by('-week_number').first()
-                    s.current_week = last_report.week_number if last_report else 0
-                else:
-                    s.current_week = 0
-
-            else:
-                s.job_status = None
-
-
-            # B. ดึงชั่วโมงอบรมรวม (ถ้ามี Model TrainingRecord)
-            # สมมติว่า TrainingRecord มี field 'total_hours'
-            #total_hours = TrainingRecord.objects.filter(student=s).aggregate(Sum('hours'))['hours__sum']
-            total_hours = TrainingRecord.objects.filter(
-                student=s, 
-                status='APPROVED' # (Optional) ควรนับเฉพาะที่สถานะอนุมัติด้วยเพื่อความชัวร์
-            ).aggregate(
-                sum_val=Sum('get_hours')
-            )['sum_val']
-            s.training_hours = total_hours if total_hours else 0
-        # ====================================================
+        params = request.GET.copy()
+        params.pop('page', None)
+        params['status'] = status
+        params['per_page'] = per_page
 
         context = {
             'students': page_obj,
+            'rows': rows,
             'page_obj': page_obj,
+            'status': status,
+            'status_filters': overview.STATUS_FILTERS,
+            'per_page': per_page,
+            'per_page_options': OVERVIEW_PER_PAGE_OPTIONS,
+            'querystring': params.urlencode(),
+            'required_weeks': REQUIRED_WEEKS,
+            'required_hours': REQUIRED_TRAINING_HOURS,
             'search_query': search_query,
             'year_filter': year_filter,
             'total_count': total_count,

@@ -136,3 +136,78 @@ class QueryCountTests(SupervisionTestCase):
             return len(ctx.captured_queries)
 
         self.assertEqual(count(small), count(large))
+
+
+class TeacherDashboardViewTests(SupervisionTestCase):
+    URL = "/teacher/dashboard/"
+
+    def setUp(self):
+        from supervision.tests.factories import make_teacher
+        self.client.force_login(make_teacher())
+
+    def _students(self, n, status="APPROVED", start=0):
+        out = []
+        for i in range(n):
+            s = make_student(f"66{start + i:04d}")
+            make_job(s, status=status)
+            out.append(s)
+        return out
+
+    def test_default_25_per_page(self):
+        self._students(30)
+        self.assertEqual(len(self.client.get(self.URL).context["rows"]), 25)
+
+    def test_per_page_100(self):
+        self._students(30)
+        self.assertEqual(len(self.client.get(self.URL, {"per_page": 100}).context["rows"]), 30)
+
+    def test_invalid_per_page_and_status_fall_back(self):
+        self._students(30)
+        r = self.client.get(self.URL, {"per_page": "abc", "status": "bogus"})
+        self.assertEqual(len(r.context["rows"]), 25)
+        self.assertEqual(r.context["status"], "all")
+        self.assertEqual(r.context["per_page"], 25)
+        self.assertEqual(len(self.client.get(self.URL, {"per_page": 1000}).context["rows"]), 25)
+
+    def test_status_filter_active(self):
+        self._students(2, "APPROVED")
+        self._students(3, "PENDING", start=50)
+        rows = self.client.get(self.URL, {"status": "active"}).context["rows"]
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(r.status_key == "active" for r in rows))
+
+    def test_pagination_links_keep_filters(self):
+        self._students(30)
+        html = self.client.get(self.URL, {"status": "active", "per_page": 25, "q": "66"}).content.decode()
+        import re
+        links = re.findall(r'\?page=2&amp;([^"\']+)', html) + re.findall(r'\?page=2&([^"\']+)', html)
+        self.assertTrue(links, "no page-2 link")
+        self.assertTrue(all("status=active" in q and "per_page=25" in q and "q=66" in q for q in links), links)
+
+    def test_table_shows_columns(self):
+        s = make_student("660001")
+        job = make_job(s, company=make_company("บริษัททดสอบ"))
+        for w in range(1, 4):
+            WeeklyReport.objects.create(job_application=job, week_number=w, work_summary="x",
+                                        status="PENDING" if w == 3 else "ACKNOWLEDGED")
+        r = self.client.get(self.URL)
+        self.assertContains(r, "ส่ง 3/16")
+        self.assertContains(r, "รอตรวจ 1")
+        self.assertContains(r, "บริษัททดสอบ")
+        for header in ["บริษัท", "อบรม", "รายงาน", "นิเทศ", "ประเมิน"]:
+            self.assertContains(r, f">{header}</th>")
+
+    def test_htmx_request_returns_partial(self):
+        self._students(1)
+        r = self.client.get(self.URL, HTTP_HX_REQUEST="true")
+        self.assertEqual([t.name for t in r.templates][0], "teacher/partials/student_results.html")
+
+    def test_query_count_independent_of_page_size(self):
+        self._students(30)
+
+        def count(per_page):
+            with CaptureQueriesContext(connection) as ctx:
+                self.client.get(self.URL, {"per_page": per_page})
+            return len(ctx.captured_queries)
+
+        self.assertEqual(count(25), count(100))
