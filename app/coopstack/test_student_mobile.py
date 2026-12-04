@@ -94,3 +94,39 @@ class TrainingPageTests(StudentMobileTestCase):
         self._record("ได้ 6 จาก 10", "APPROVED", hours=10, get_hours=6)
         r = self.client.post(reverse("student-training"), {"topic": ""})
         self.assertEqual(r.context["total_hours"], 6)
+
+
+class ReportPageTests(StudentMobileTestCase):
+    def _add(self, n):
+        from coopstack.models import WeeklyReport
+        for w in range(1, n + 1):
+            WeeklyReport.objects.create(job_application=self.job, week_number=w, work_summary=f"งานสัปดาห์ {w}")
+
+    def test_report_cards_show_week_number_and_detail_button(self):
+        self._add(3)
+        html = self.client.get(reverse("student-report")).content.decode()
+        m = re.search(r'<ul id="report-cards".*?</ul>', html, re.S)
+        self.assertIsNotNone(m, "report cards missing")
+        cards = m.group(0)
+        self.assertIn("สัปดาห์ที่ 1", cards)
+        self.assertIn("สัปดาห์ที่ 3", cards)
+        self.assertEqual(cards.count("ดูรายละเอียด"), 3)
+
+    def test_report_labels_thai_only(self):
+        self._add(1)
+        html = self.client.get(reverse("student-report")).content.decode()
+        for english in ["Work Summary", "Problems Found", "Knowledge Gained", "Supervisor Feedback", ">View<", ">Week<"]:
+            self.assertNotIn(english, html)
+
+    def test_report_page_without_job_redirects_with_message(self):
+        self.job.status = "PENDING"
+        self.job.save()
+        r = self.client.get(reverse("student-report"), follow=True)
+        self.assertRedirects(r, reverse("student-dashboard"))
+        self.assertIn("ต้องได้รับการอนุมัติ", " ".join(str(m) for m in r.context["messages"]))
+
+    def test_report_form_summary_shows_next_week(self):
+        self._add(3)
+        html = self.client.get(reverse("student-report")).content.decode()
+        self.assertRegex(html, r'<details id="report-form"[^>]*>')
+        self.assertIn("ส่งรายงานสัปดาห์ที่ 4", html)
