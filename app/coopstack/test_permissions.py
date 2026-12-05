@@ -202,3 +202,23 @@ class CompanyEvaluationOwnershipTests(SupervisionTestCase):
     def test_get_save_405(self):
         r = self.client.get(reverse("save-evaluation", args=[self.job_a.pk]))
         self.assertEqual(r.status_code, 405)
+
+
+class StudentReportOwnershipTests(SupervisionTestCase):
+    def setUp(self):
+        from coopstack.models import WeeklyReport
+        from supervision.tests.factories import make_job
+        self.a, self.b = make_student("660001", "a@ubu.ac.th"), make_student("660002", "b@ubu.ac.th")
+        self.report_a = WeeklyReport.objects.create(job_application=make_job(self.a), week_number=1,
+                                                    work_summary="งาน A")
+        self.report_b = WeeklyReport.objects.create(job_application=make_job(self.b), week_number=1,
+                                                    work_summary="งาน B")
+        self.client.force_login(self.a.user)
+
+    def test_own_report_ok(self):
+        r = self.client.get(reverse("report-detail-modal", args=[self.report_a.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(r.status_code, 200)
+
+    def test_other_students_report_404(self):
+        r = self.client.get(reverse("report-detail-modal", args=[self.report_b.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(r.status_code, 404)

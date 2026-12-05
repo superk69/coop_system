@@ -410,7 +410,7 @@ def search_company(request):
 
 class ReportDetailView(StudentBaseView):
     def get(self, request, pk):
-        report = get_object_or_404(WeeklyReport, pk=pk)
+        report = get_object_or_404(WeeklyReport, pk=pk, job_application__student__user=request.user)
         # ส่ง HTML รายละเอียดไปใส่ใน Modal Container
         return render(request, 'student/partials/report_detail_modal.html', {'report': report})
 
