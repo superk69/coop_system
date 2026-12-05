@@ -227,3 +227,49 @@ class StudentReportOwnershipTests(SupervisionTestCase):
     def test_other_students_report_404(self):
         r = self.client.get(reverse("report-detail-modal", args=[self.report_b.pk]), HTTP_HX_REQUEST="true")
         self.assertEqual(r.status_code, 404)
+
+
+class BaseViewHtmxLoginTests(SupervisionTestCase):
+    """Class-based teacher/student/company views also answer htmx requests of an expired session with HX-Redirect."""
+
+    def test_teacher_list_htmx_anonymous(self):
+        r = self.client.get(reverse("teacher-verify-train"), {"page": "2"}, HTTP_HX_REQUEST="true",
+                            HTTP_HX_CURRENT_URL="http://testserver/teacher/verify-training/")
+        self.assertEqual(r.status_code, 401)
+        self.assertIn("next=/teacher/verify-training/", r["HX-Redirect"])
+
+    def test_supervision_modal_htmx_anonymous(self):
+        r = self.client.post("/supervision/teacher/appointments/1/cancel/", HTTP_HX_REQUEST="true")
+        self.assertEqual(r.status_code, 401)
+        self.assertTrue(r["HX-Redirect"].startswith(reverse("login")))
+
+    def test_full_page_still_redirects(self):
+        r = self.client.get(reverse("teacher-verify-train"))
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r["Location"].startswith(reverse("login")))
+
+
+class CompanyYearScopeTests(SupervisionTestCase):
+    def test_last_years_account_cannot_evaluate_this_years_student(self):
+        from coopstack.models import CompanyProfile, Evaluation
+        from supervision.tests.factories import make_company, make_job
+        company = make_company("บริษัท A")
+        job = make_job(make_student(), company)
+        old = User.objects.create_user("old", "old@x.com", "pass!12345", role=User.Role.COMPANY)
+        CompanyProfile.objects.create(user=old, company=company, academic_year=job.academic_year - 1)
+        self.client.force_login(old)
+        r = self.client.get(reverse("get-evaluation-modal", args=[job.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(r.status_code, 404)
+        self.assertFalse(Evaluation.objects.filter(job_application=job).exists())
+
+    def test_list_matches_by_company_not_name(self):
+        from coopstack.models import CompanyMaster, CompanyProfile
+        from supervision.tests.factories import make_job
+        a = CompanyMaster.objects.create(name="ชื่อซ้ำ", address="ก")
+        b = CompanyMaster.objects.create(name="ชื่อซ้ำ", address="ข")
+        job_a, job_b = make_job(make_student("660001", "a@ubu.ac.th"), a), make_job(make_student("660002", "b@ubu.ac.th"), b)
+        u = User.objects.create_user("coa", "coa@x.com", "pass!12345", role=User.Role.COMPANY)
+        CompanyProfile.objects.create(user=u, company=a, academic_year=job_a.academic_year)
+        self.client.force_login(u)
+        ids = [s.pk for s in self.client.get(reverse("company-evaluation-list")).context["students"]]
+        self.assertEqual(ids, [job_a.pk])

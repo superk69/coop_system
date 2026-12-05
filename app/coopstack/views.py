@@ -13,7 +13,7 @@ DASHBOARD_TABS = [
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST, require_http_methods
-from .permissions import company_required, teacher_required
+from .permissions import HtmxLoginMixin, company_required, teacher_required
 from django.contrib import messages
 from django.db.models import Count, Q, Avg, Sum
 from django.db import transaction
@@ -182,7 +182,7 @@ def download_application_form(request, job_id):
     
     return response
 
-class StudentBaseView(LoginRequiredMixin, View):
+class StudentBaseView(HtmxLoginMixin, LoginRequiredMixin, View):
     """ Base Class สำหรับตรวจสอบว่าเป็นนักศึกษาจริงไหม """
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
@@ -465,7 +465,7 @@ class StudentWeeklyReportView(StudentBaseView):
 # 2. Teacher System
 # ==============================================================================
 
-class TeacherBaseView(LoginRequiredMixin, View):
+class TeacherBaseView(HtmxLoginMixin, LoginRequiredMixin, View):
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
             return self.handle_no_permission()
@@ -1165,7 +1165,7 @@ def auto_generate_accounts(request):
 # 3. Company System
 # ==============================================================================
 
-class CompanyBaseView(LoginRequiredMixin, View):
+class CompanyBaseView(HtmxLoginMixin, LoginRequiredMixin, View):
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
             return self.handle_no_permission()
@@ -1183,22 +1183,23 @@ class CompanyEvaluationListView(CompanyBaseView):
             return render(request, 'auth/login.html')
 
         # ดึงรายชื่อนักศึกษาที่ 'Approved' ให้มาฝึกงานที่บริษัทนี้ในปีการศึกษาปัจจุบัน
-        students = JobApplication.objects.filter(
-            company__name=company_profile.company.name, # หรือเชื่อมด้วย ID ถ้ามี
-            status__in=['APPROVED', 'COMPLETED'],
-            academic_year=company_profile.academic_year # กรองปีถ้าจำเป็น
-        ).select_related('student__user', 'evaluation')
+        students = company_jobs(company_profile).select_related('student__user', 'evaluation')
 
         return render(request, 'company/evaluation_list.html', {'students': students, 'company': company_profile.company})
 
 # --- HTMX Views ---
+def company_jobs(profile):
+    """Jobs a company account may see and evaluate: its company, its academic year, approved/completed."""
+    return JobApplication.objects.filter(company_id=profile.company_id, academic_year=profile.academic_year,
+                                         status__in=['APPROVED', 'COMPLETED'])
+
+
 def company_job_or_404(request, job_id):
     """The job only if it belongs to the logged-in company and is approved/completed; otherwise Http404."""
     profile = CompanyProfile.objects.filter(user=request.user).first()
     if profile is None:
         raise Http404
-    return get_object_or_404(JobApplication, pk=job_id, company_id=profile.company_id,
-                             status__in=['APPROVED', 'COMPLETED'])
+    return get_object_or_404(company_jobs(profile), pk=job_id)
 
 
 @company_required
