@@ -12,6 +12,8 @@ DASHBOARD_TABS = [
 ]
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST, require_http_methods
+from .permissions import company_required, teacher_required
 from django.contrib import messages
 from django.db.models import Count, Q, Avg, Sum
 from django.db import transaction
@@ -536,6 +538,7 @@ class TeacherDashboardView(TeacherBaseView):
         return render(request, 'teacher/teacher_dashboard.html', context)
 
 
+@teacher_required
 def get_student_detail_modal(request, student_id):
     student = get_object_or_404(Student, pk=student_id)
     
@@ -616,10 +619,13 @@ class TeacherCompanySummaryView(TeacherBaseView):
             return render(request, 'teacher/partials/company_summary_list.html', get_company_summary_context(request))
         return render(request, 'teacher/company_summary.html', get_company_summary_context(request))
 
+@teacher_required
 def get_company_comment_modal(request, company_id):
     company = get_object_or_404(CompanyMaster, pk=company_id)
     return render(request, 'teacher/partials/company_comment_modal.html', {'company': company})
 
+@teacher_required
+@require_POST
 def save_company_comment(request, company_id):
     if request.method == "POST":
         company = get_object_or_404(CompanyMaster, pk=company_id)
@@ -659,6 +665,7 @@ def get_training_context(request):
     return context
 
 
+@teacher_required
 def get_approve_modal(request, pk):
     """ ส่ง HTML Modal กลับไปแสดง """
     training = get_object_or_404(TrainingRecord, pk=pk)
@@ -668,9 +675,10 @@ def get_approve_modal(request, pk):
 
     return render(request, 'teacher/partials/verify_train_modal.html', {'training': training, 'id': pk})
 
+@teacher_required
+@require_POST
 def approve_training(request, pk):
     """ บันทึกผลอนุมัติ """
-    print(request.method)
     if request.method == "POST":
         training = get_object_or_404(TrainingRecord, pk=pk)
         approved_hours = request.POST.get('approved_hours')
@@ -687,11 +695,14 @@ def approve_training(request, pk):
         return render(request, 'teacher/partials/training_list.html', context)
 
 
+@teacher_required
 def get_reject_modal(request, pk):
     training = get_object_or_404(TrainingRecord, pk=pk)
     return render(request, 'teacher/partials/verify_train_reject_modal.html', {'training': training})
 
 
+@teacher_required
+@require_POST
 def reject_training(request, pk):
     if request.method == "POST":
         training = get_object_or_404(TrainingRecord, pk=pk)
@@ -750,10 +761,13 @@ class VerifyJobListView(TeacherBaseView):
     
 
 # 3. Approve Modal Logic
+@teacher_required
 def get_job_approve_modal(request, pk):
     job = get_object_or_404(JobApplication, pk=pk)
     return render(request, 'teacher/partials/verify_job_approve_modal.html', {'job': job})
 
+@teacher_required
+@require_POST
 def approve_job(request, pk):
     if request.method == "POST":
         job = get_object_or_404(JobApplication, pk=pk)
@@ -768,10 +782,13 @@ def approve_job(request, pk):
         return render(request, 'teacher/partials/job_list.html', context)
 
 # 4. Reject Modal Logic
+@teacher_required
 def get_job_reject_modal(request, pk):
     job = get_object_or_404(JobApplication, pk=pk)
     return render(request, 'teacher/partials/verify_job_reject_modal.html', {'job': job})
 
+@teacher_required
+@require_POST
 def reject_job(request, pk):
     if request.method == "POST":
         job = get_object_or_404(JobApplication, pk=pk)
@@ -786,6 +803,7 @@ def reject_job(request, pk):
         return render(request, 'teacher/partials/job_list.html', context)
 
 
+@teacher_required
 def get_job_detail_modal(request, pk):
     job = get_object_or_404(JobApplication, pk=pk)
     return render(request, 'teacher/partials/verify_job_detail_modal.html', {'job': job})
@@ -828,11 +846,14 @@ class TeacherVerifyReportView(TeacherBaseView):
         return render(request, 'teacher/verify_report.html', get_report_verification_context(request))
     
 
+@teacher_required
 def get_report_detail_modal(request, pk):
     report = get_object_or_404(WeeklyReport, pk=pk)
     return render(request, 'teacher/partials/report_detail_modal.html', {'report': report})
 
 
+@teacher_required
+@require_POST
 def acknowledge_report(request, pk):
     if request.method == "POST":
         report = get_object_or_404(WeeklyReport, pk=pk)
@@ -886,6 +907,7 @@ class TeacherVerifyEvaluationView(TeacherBaseView):
         return render(request, 'teacher/verify_evaluation.html', get_evaluation_list_context(request))
 
 
+@teacher_required
 def get_evaluation_detail_modal(request, job_id):
     job = get_object_or_404(JobApplication, pk=job_id)
     # พยายามดึง Evaluation (ถ้ายังไม่ประเมินจะได้ None)
@@ -896,6 +918,8 @@ def get_evaluation_detail_modal(request, job_id):
         'eval': evaluation
     })
 
+@teacher_required
+@require_POST
 def acknowledge_evaluation(request, eval_id):
     """ อาจารย์กดรับทราบผลการประเมิน """
     if request.method == "POST":
@@ -935,6 +959,8 @@ class TeacherNewsView(TeacherBaseView):
         return render(request, 'teacher/news.html', context)
 
 
+@teacher_required
+@require_POST
 def create_announcement(request):
     if request.method == "POST":
         form = AnnouncementForm(request.POST, request.FILES)
@@ -945,6 +971,8 @@ def create_announcement(request):
     
     return HttpResponse(status=400)
 
+@teacher_required
+@require_http_methods(["DELETE", "POST"])
 def delete_announcement(request, pk):
     item = get_object_or_404(Announcement, pk=pk)
     item.delete()
@@ -987,6 +1015,7 @@ class TeacherCompanyAccountView(TeacherBaseView):
         return render(request, 'teacher/company_account.html', context)
     
 
+@teacher_required
 def get_account_modal(request, pk=None):
     profile = None
     if pk:
@@ -999,6 +1028,8 @@ def get_account_modal(request, pk=None):
         'companies': companies
     })
 
+@teacher_required
+@require_POST
 @transaction.atomic
 def save_account(request, pk=None):
     if request.method == "POST":
@@ -1070,6 +1101,8 @@ def save_account(request, pk=None):
 
         return render(request, 'teacher/partials/company_account_list.html', get_account_context(request))
 
+@teacher_required
+@require_http_methods(["DELETE", "POST"])
 @transaction.atomic
 def delete_account(request, pk):
     profile = get_object_or_404(CompanyProfile, pk=pk)
@@ -1080,6 +1113,8 @@ def delete_account(request, pk):
     
     return render(request, 'teacher/partials/company_account_list.html', get_account_context(request))
 
+@teacher_required
+@require_POST
 @transaction.atomic
 def auto_generate_accounts(request):
     current_year = get_current_year()
