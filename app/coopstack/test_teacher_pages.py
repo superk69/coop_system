@@ -5,7 +5,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from coopstack.models import TrainingRecord
+from coopstack.models import JobApplication, TrainingRecord
 from supervision.tests.base import SupervisionTestCase
 from supervision.tests.factories import make_student, make_teacher
 
@@ -91,3 +91,39 @@ class TrainingPageTests(TeacherPageTestCase):
             for _ in range(n):
                 self.rec(student=make_student(f"67{self.n:04d}"))
         self.assert_constant_queries(self.URL, seed, {"status": "all"})
+
+
+class JobPageTests(TeacherPageTestCase):
+    URL = reverse("teacher-verify-job")
+
+    def job(self, status="PENDING", year=2569, code=None):
+        from supervision.tests.factories import make_job
+        j = make_job(make_student(code or f"66{JobApplication.objects.count() + 100:04d}"), status=status)
+        JobApplication.objects.filter(pk=j.pk).update(academic_year=year)  # save() derives it from start_date
+        j.refresh_from_db()
+        return j
+
+    def test_job_default_tab_and_tabs(self):
+        self.job(), self.job(), self.job("APPROVED"), self.job("COMPLETED"), self.job("REJECTED"), self.job("CANCELLED")
+        r = self.client.get(self.URL)
+        self.assertEqual(r.context["status"], "pending")
+        self.assertEqual(tab_counts(r), {"pending": 2, "approved": 2, "rejected": 2, "all": 6})
+
+    def test_job_year_filter_with_tab(self):
+        self.job(year=2569), self.job(year=2568), self.job("APPROVED", year=2569)
+        r = self.client.get(self.URL, {"year": "2569"})
+        self.assertEqual(tab_counts(r), {"pending": 1, "approved": 1, "rejected": 0, "all": 2})
+        self.assertEqual(len(r.context["rows"]), 1)
+
+    def test_approve_keeps_tab_and_updates_counts(self):
+        a = self.job()
+        self.job()
+        r = self.client.post(reverse("approve-job", args=[a.pk]),
+                             {"teacher_note": "ok", "status": "pending", "per_page": "25", "page": "1"})
+        self.assertEqual(r.context["status"], "pending")
+        self.assertEqual(tab_counts(r)["pending"], 1)
+        a.refresh_from_db()
+        self.assertEqual(a.status, "APPROVED")
+
+    def test_job_list_query_count_constant(self):
+        self.assert_constant_queries(self.URL, lambda n: [self.job("APPROVED") for _ in range(n)], {"status": "all"})

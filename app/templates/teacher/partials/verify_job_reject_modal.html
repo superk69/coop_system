@@ -27,6 +27,7 @@
 
             <form hx-post="{% url 'reject-job' job.id %}" 
                   hx-target="#job-list-container"
+                  hx-include="#list-state"
                   hx-on:htmx:after-request="closeModal()"
                   class="flex flex-col gap-2">
                 {% csrf_token %}

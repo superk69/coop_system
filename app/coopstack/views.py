@@ -730,49 +730,29 @@ class TeacherVerifyTrainView(TeacherBaseView):
         return render(request, 'teacher/verify_train.html', get_training_context(request))
 
 #---------Job Verification Section ---------
+JOB_TABS = [
+    listing.Tab("pending", "รออนุมัติ", lambda qs: qs.filter(status="PENDING"), ("created_at", "pk")),
+    listing.Tab("approved", "อนุมัติแล้ว", lambda qs: qs.filter(status__in=["APPROVED", "COMPLETED"]), ("-created_at", "-pk")),
+    listing.Tab("rejected", "ไม่อนุมัติ/ยกเลิก", lambda qs: qs.filter(status__in=["REJECTED", "CANCELLED"]),
+                ("-created_at", "-pk")),
+    listing.Tab("all", "ทั้งหมด", lambda qs: qs, ("-created_at", "-pk")),
+]
+
+
 def get_job_verification_context(request):
-    search_query = request.GET.get('q', '')
-    year_filter = request.GET.get('year', '')
-
-    
-    # Base Query: ใบสมัครงานทั้งหมด
-    jobs = JobApplication.objects.select_related('student__user').order_by('-created_at')
-    academic_year = set(jobs.values_list('academic_year', flat=True).distinct())
-    academic_year = sorted(academic_year, reverse=True)
-    
-    # Search Filter
+    params = listing.list_params(request)
+    search_query = params.get('q', '')
+    year_filter = params.get('year', '')
+    jobs = JobApplication.objects.select_related('student', 'company')
+    academic_year = sorted({y for y in jobs.values_list('academic_year', flat=True) if y}, reverse=True)
     if search_query:
-        jobs = jobs.filter(
-            Q(student__user__first_name__icontains=search_query) |
-            Q(student__user__last_name__icontains=search_query) |
-            Q(student__student_code__icontains=search_query) |
-            Q(company__name__icontains=search_query)
-        )
+        jobs = jobs.filter(student_search_q('student__', search_query) | Q(company__name__icontains=search_query))
+    if year_filter.isdigit():
+        jobs = jobs.filter(academic_year=int(year_filter))
+    context = listing.build_list(params, jobs, JOB_TABS, reverse('teacher-verify-job'), '#job-list-container')
+    context.update({'search_query': search_query, 'year_filter': year_filter, 'academic_year': academic_year})
+    return context
 
-    # Year Filter
-    if year_filter:
-        jobs = jobs.filter(Q(academic_year__icontains=year_filter))
-
-    # --- แยกข้อมูล ---
-    
-    # 1. Pending List: รายการรออนุมัติ (สถานะ PENDING)
-    pending_list = jobs.filter(status='PENDING')
-    
-    # 2. History List: รายการที่ดำเนินการแล้ว (APPROVED, REJECTED, CANCELED)
-    history_queryset = jobs.exclude(status='PENDING')
-    
-    # ✅ Pagination สำหรับ History (10 รายการต่อหน้า)
-    paginator = Paginator(history_queryset, 10)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    return {
-        'pending_list': pending_list,
-        'page_obj': page_obj, # ใช้ page_obj แทน history_list
-        'search_query': search_query,
-        'total_count': history_queryset.count(),
-        'academic_year': academic_year
-    }
 
 class VerifyJobListView(TeacherBaseView):
     def get(self, request):
@@ -815,7 +795,7 @@ def reject_job(request, pk):
         job.teacher_note = reason
         job.save()
         
-        messages.warning(request, f"ปฏิเสธคำร้องของ '{job.student.user.get_full_name()}' แล้ว")
+        messages.warning(request, f"ปฏิเสธคำร้องของ '{job.student.firstname} {job.student.lastname}' แล้ว")
         context = get_job_verification_context(request)
         return render(request, 'teacher/partials/job_list.html', context)
 
