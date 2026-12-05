@@ -29,25 +29,27 @@
         <div class="card-body p-4 md:p-6">
             <form class="flex flex-col md:flex-row gap-4 items-end md:items-center justify-between"
                   hx-get="{% url 'teacher-verify-train' %}" 
-                  hx-target="#training-list-container" 
+                  hx-target="#training-list-container"
+                  hx-include="#list-state [name=status]"
                   hx-trigger="change from:select, keyup delay:500ms from:input">
                 
                 <div class="flex flex-col md:flex-row gap-4 w-full">
                     <div class="form-control w-full md:w-1/2">
                         <label class="label py-1"><span class="label-text font-bold">ค้นหา</span></label>
                         <div class="relative">
-                            <input type="text" name="q" placeholder="ชื่อนักศึกษา, รหัส, หัวข้อ..." 
+                            <input type="text" name="q" value="{{ search_query }}" placeholder="ชื่อนักศึกษา, รหัส, หัวข้อ..." 
                                    class="input input-bordered w-full pl-10 focus:input-primary" 
                                    value="{{ request.GET.q }}">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 absolute left-3 top-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                         </div>
                     </div>
                 </div>
+                {% include "partials/list/per_page.html" %}
             </form>
         </div>
     </div>
 
-    <div id="training-list-container" class="bg-base-200 rounded-xl border border-base-200 overflow-hidden min-h-[400px]">
+    <div id="training-list-container" class="min-h-[400px]">
         {% include "teacher/partials/training_list.html" %}
     </div>
 

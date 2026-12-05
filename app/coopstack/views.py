@@ -647,32 +647,31 @@ def save_company_comment(request, company_id):
 
 # --- Verification Section ---
 #---------Training Verification Section ---------
+TRAINING_TABS = [
+    listing.Tab("pending", "รอตรวจ", lambda qs: qs.filter(status="PENDING"), ("date", "pk")),
+    listing.Tab("approved", "ผ่าน", lambda qs: qs.filter(status="APPROVED"), ("-date", "-pk")),
+    listing.Tab("rejected", "ไม่ผ่าน", lambda qs: qs.filter(status="REJECTED"), ("-date", "-pk")),
+    listing.Tab("all", "ทั้งหมด", lambda qs: qs, ("-date", "-pk")),
+]
+
+
+def student_search_q(prefix, term):
+    """Q matching a student's name (Student fields, so blank User names don't hide anyone) or code."""
+    return (Q(**{f"{prefix}firstname__icontains": term}) | Q(**{f"{prefix}lastname__icontains": term}) |
+            Q(**{f"{prefix}student_code__icontains": term}))
+
+
 def get_training_context(request):
-    search_query = request.GET.get('q', '')
-    
-    trainings = TrainingRecord.objects.select_related('student__user').all().order_by('-date')
-
+    params = listing.list_params(request)
+    search_query = params.get('q', '')
+    trainings = TrainingRecord.objects.select_related('student')
     if search_query:
-        trainings = trainings.filter(
-            Q(student__firstname__icontains=search_query) |
-            Q(student__lastname__icontains=search_query) |
-            Q(student__student_code__icontains=search_query) |
-            Q(topic__icontains=search_query)
-        )
-    
-    pending_list = trainings.filter(status='PENDING')
-    history_queryset = trainings.exclude(status='PENDING')
-    
-    paginator = Paginator(history_queryset, 10)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
+        trainings = trainings.filter(student_search_q('student__', search_query) | Q(topic__icontains=search_query))
+    context = listing.build_list(params, trainings, TRAINING_TABS, reverse('teacher-verify-train'),
+                                 '#training-list-container')
+    context['search_query'] = search_query
+    return context
 
-    return {
-        'pending_list': pending_list,
-        'page_obj': page_obj,
-        'search_query': search_query, # ถ้าต้องการคงค่า search อาจต้องรับค่าเพิ่ม แต่เบื้องต้นเอาแค่นี้ก่อน
-        'total_count': history_queryset.count()
-    }
 
 def get_approve_modal(request, pk):
     """ ส่ง HTML Modal กลับไปแสดง """

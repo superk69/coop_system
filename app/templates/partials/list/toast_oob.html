@@ -1,0 +1,6 @@
+<div id="toast-container" class="toast toast-top toast-end z-50" hx-swap-oob="true">
+    {% for message in messages %}
+        <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %} shadow-lg"><span>{{ message }}</span></div>
+    {% endfor %}
+    <script>setTimeout(() => document.querySelectorAll('.toast .alert').forEach(t => t.remove()), 2500);</script>
+</div>

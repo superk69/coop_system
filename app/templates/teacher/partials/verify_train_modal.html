@@ -16,6 +16,7 @@
 
         <form hx-post="{% url 'approve-training' training.id %}" 
               hx-target="#training-list-container"
+              hx-include="#list-state"
               hx-on:htmx:after-request="closeModal()"
               class="flex flex-col">
             {% csrf_token %}
