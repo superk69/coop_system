@@ -30,6 +30,7 @@
             <form class="flex flex-col md:flex-row gap-4 items-end md:items-center justify-between"
                   hx-get="{% url 'teacher-verify-evaluation' %}" 
                   hx-target="#evaluation-list-container"
+                  hx-include="#list-state [name=status]"
                   hx-trigger="change from:select, keyup delay:500ms from:input">
                 
                 <div class="flex flex-col md:flex-row gap-4 w-full">
@@ -38,7 +39,7 @@
                         <div class="relative">
                             <input type="text" name="q" placeholder="ชื่อนักศึกษา, รหัส..." 
                                    class="input input-bordered w-full pl-10 focus:input-primary" 
-                                   value="{{ request.GET.q }}">
+                                   value="{{ search_query }}">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 absolute left-3 top-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                         </div>
                     </div>
@@ -48,16 +49,17 @@
                         <select name="year" class="select select-bordered w-full">
                             <option value="" selected>ทั้งหมด</option>
                             {% for year in academic_year %}
-                                <option value="{{ year }}" {% if year|stringformat:"s" == request.GET.year %}selected{% endif %}>{{ year }}</option>
+                                <option value="{{ year }}" {% if year|stringformat:"s" == year_filter %}selected{% endif %}>{{ year }}</option>
                             {% endfor %}
                         </select>
                     </div>
+                    {% include "partials/list/per_page.html" %}
                 </div>
             </form>
         </div>
     </div>
 
-    <div id="evaluation-list-container" class="bg-base-200 rounded-xl border border-base-200 overflow-hidden min-h-[400px]">
+    <div id="evaluation-list-container" class="min-h-[400px]">
         {% include "teacher/partials/evaluation_list.html" %}
     </div>
 

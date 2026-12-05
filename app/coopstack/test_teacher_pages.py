@@ -174,3 +174,48 @@ class ReportPageTests(TeacherPageTestCase):
 
     def test_report_list_query_count_constant(self):
         self.assert_constant_queries(self.URL, lambda n: [self.report() for _ in range(n)])
+
+
+class EvaluationPageTests(TeacherPageTestCase):
+    URL = reverse("teacher-verify-evaluation")
+
+    def job_with_eval(self, eval_status=None, per_q=4, job_status="APPROVED"):
+        from coopstack.models import Evaluation
+        from supervision.tests.factories import make_job
+        job = make_job(make_student(f"66{JobApplication.objects.count() + 500:04d}"), status=job_status)
+        if eval_status:
+            Evaluation.objects.create(job_application=job, status=eval_status,
+                                      **{f"q{a}_{b}": per_q for a in range(1, 6) for b in range(1, 4)})
+        return job
+
+    def test_eval_lists_not_started_in_incomplete_tab(self):
+        none_job = self.job_with_eval(None)
+        self.job_with_eval("DRAFT"), self.job_with_eval("SUBMITTED"), self.job_with_eval("APPROVED")
+        self.job_with_eval(None, job_status="PENDING")  # not interning -> not listed
+        r = self.client.get(self.URL)
+        self.assertEqual(r.context["status"], "submitted")
+        self.assertEqual(tab_counts(r), {"submitted": 1, "approved": 1, "incomplete": 2, "all": 4})
+        r = self.client.get(self.URL, {"status": "incomplete"})
+        self.assertIn(none_job, list(r.context["rows"]))
+        self.assertContains(r, "ยังไม่เริ่มประเมิน")
+
+    def test_eval_score_out_of_75(self):
+        self.job_with_eval("SUBMITTED", per_q=4)
+        self.assertContains(self.client.get(self.URL), "60/75")
+
+    def test_not_started_row_opens_modal(self):
+        job = self.job_with_eval(None)
+        self.assertEqual(self.client.get(reverse("get-eval-detail-modal", args=[job.pk])).status_code, 200)
+
+    def test_acknowledge_sets_completed_and_keeps_tab(self):
+        job = self.job_with_eval("SUBMITTED")
+        self.job_with_eval("SUBMITTED")
+        r = self.client.post(reverse("acknowledge-evaluation", args=[job.evaluation.pk]),
+                             {"status": "submitted", "per_page": "25", "page": "1"})
+        job.refresh_from_db()
+        self.assertEqual((job.status, job.evaluation.status), ("COMPLETED", "APPROVED"))
+        self.assertEqual(r.context["status"], "submitted")
+        self.assertEqual(tab_counts(r)["submitted"], 1)
+
+    def test_eval_list_query_count_constant(self):
+        self.assert_constant_queries(self.URL, lambda n: [self.job_with_eval("SUBMITTED") for _ in range(n)])

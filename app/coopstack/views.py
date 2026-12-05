@@ -3,7 +3,7 @@ from django.views import View
 from django.core.paginator import Paginator
 
 from . import listing, overview
-from .constants import REQUIRED_TRAINING_HOURS, REQUIRED_WEEKS
+from .constants import EVALUATION_MAX_SCORE, REQUIRED_TRAINING_HOURS, REQUIRED_WEEKS
 
 # Dashboard is an overview, not a work queue: its first (default) tab is "ทั้งหมด".
 DASHBOARD_TABS = [
@@ -863,58 +863,33 @@ def acknowledge_report(request, pk):
     
 
 # --- Evaluation Section ---
+EVAL_TABS = [
+    listing.Tab("submitted", "รอรับรอง", lambda qs: qs.filter(evaluation__status="SUBMITTED"), ("created_at", "pk")),
+    listing.Tab("approved", "รับรองแล้ว", lambda qs: qs.filter(evaluation__status="APPROVED"), ("-created_at", "-pk")),
+    listing.Tab("incomplete", "บริษัทยังประเมินไม่เสร็จ",
+                lambda qs: qs.filter(Q(evaluation__isnull=True) | Q(evaluation__status="DRAFT")), ("-created_at", "-pk")),
+    listing.Tab("all", "ทั้งหมด", lambda qs: qs, ("-created_at", "-pk")),
+]
+
+
 def get_evaluation_list_context(request):
-    search_query = request.GET.get('q', '').strip()
-    year_filter = request.GET.get('year', '').strip()
-    
-    # 1. Base Query: ดึงเฉพาะ JobApplication ที่ APPROVED/COMPLETED
-    jobs = JobApplication.objects.filter(
-        status__in=['APPROVED', 'COMPLETED']
-    ).select_related('student', 'student__user', 'company')
-    
-    # ดึงเฉพาะที่มี evaluation และหลีกเลี่ยง NULL
-    jobs_with_eval = jobs.filter(evaluation__isnull=False)
-    print(f"Jobs with evaluation count: {jobs_with_eval.count()}")
-    # 2. ดึงรายการปีการศึกษา
-    try:
-        academic_year = set(jobs.exclude(academic_year__isnull=True).values_list('academic_year', flat=True).distinct())
-        academic_year = sorted(list(academic_year), reverse=True)
-    except Exception:
-        academic_year = []
-    print(f"Academic years found: {academic_year}")
-    # 3. Search Filter
+    """Every interning/finished student, including those whose company has not started the evaluation."""
+    params = listing.list_params(request)
+    search_query = params.get('q', '').strip()
+    year_filter = params.get('year', '').strip()
+    jobs = JobApplication.objects.filter(status__in=['APPROVED', 'COMPLETED']).select_related(
+        'student', 'company', 'evaluation')
+    academic_year = sorted({y for y in jobs.values_list('academic_year', flat=True) if y}, reverse=True)
     if search_query:
-        jobs_with_eval = jobs_with_eval.filter(
-            Q(student__firstname__icontains=search_query) |
-            Q(student__lastname__icontains=search_query) |
-            Q(student__student_code__icontains=search_query) |
-            Q(company__name__icontains=search_query)
-        )
+        jobs = jobs.filter(student_search_q('student__', search_query) | Q(company__name__icontains=search_query))
+    if year_filter.isdigit():
+        jobs = jobs.filter(academic_year=int(year_filter))
+    context = listing.build_list(params, jobs, EVAL_TABS, reverse('teacher-verify-evaluation'),
+                                 '#evaluation-list-container')
+    context.update({'search_query': search_query, 'year_filter': year_filter, 'academic_year': academic_year,
+                    'max_score': EVALUATION_MAX_SCORE})
+    return context
 
-    print(f"Jobs after search filter count: {jobs_with_eval.count()}")
-        
-    # 4. Year Filter (ป้องกัน ValueError ชัวร์ 100%)
-    if year_filter and year_filter.isdigit():
-        jobs_with_eval = jobs_with_eval.filter(academic_year=int(year_filter))
-    print(f"Jobs after year filter count: {jobs_with_eval.count()}")
-
-    # 5. แยกรายการ
-    pending_list = jobs_with_eval.filter(evaluation__status='SUBMITTED').order_by('-created_at')
-    history_list = jobs_with_eval.exclude(evaluation__status='SUBMITTED').order_by('-created_at')
-    print(f"Pending list count: {pending_list.count()}, History list count: {history_list.count()}")
-    # 6. Pagination
-    paginator = Paginator(history_list, 10)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    return {
-        'pending_list': pending_list,
-        'page_obj': page_obj,
-        'search_query': search_query,
-        'selected_year': year_filter,
-        'total_count': history_list.count(),
-        'academic_year': academic_year
-    }
 
 class TeacherVerifyEvaluationView(TeacherBaseView):
     def get(self, request):
@@ -947,7 +922,8 @@ def acknowledge_evaluation(request, eval_id):
             job.status = 'COMPLETED'
             job.save()
         
-        messages.success(request, f"รับทราบผลการประเมินของ {evaluation.job_application.student.user.get_full_name()} แล้ว")
+        student = evaluation.job_application.student
+        messages.success(request, f"รับรองผลการประเมินของ {student.firstname} {student.lastname} แล้ว")
         
         # ปิด Modal และ Refresh ตาราง
         return render(request, 'teacher/partials/evaluation_list.html', get_evaluation_list_context(request))
