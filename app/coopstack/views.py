@@ -2,10 +2,14 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.core.paginator import Paginator
 
-from . import overview
+from . import listing, overview
 from .constants import REQUIRED_TRAINING_HOURS, REQUIRED_WEEKS
 
-OVERVIEW_PER_PAGE_OPTIONS = [25, 50, 100]
+# Dashboard is an overview, not a work queue: its first (default) tab is "ทั้งหมด".
+DASHBOARD_TABS = [
+    listing.Tab(key, label, (lambda k: lambda qs: overview.filter_by_status(qs, k))(key), ("student_code",))
+    for key, label in overview.STATUS_FILTERS
+]
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -485,7 +489,9 @@ class TeacherDashboardView(TeacherBaseView):
         # 3. การกรอง (Filter)
         if search_query:    
             students = students.filter(
-                Q(student_code__icontains=search_query) | 
+                Q(student_code__icontains=search_query) |
+                Q(firstname__icontains=search_query) |
+                Q(lastname__icontains=search_query) |
                 Q(user__first_name__icontains=search_query) |
                 Q(user__last_name__icontains=search_query)
             )
@@ -503,37 +509,17 @@ class TeacherDashboardView(TeacherBaseView):
                 except ValueError:
                     pass # กรณีค่า year ไม่ถูกต้อง
             
-        # 4. สถานะ + จำนวนต่อหน้า (ค่าที่ไม่รู้จัก → ค่าเริ่มต้น)
-        status = request.GET.get('status', 'all')
-        if status not in dict(overview.STATUS_FILTERS):
-            status = 'all'
-        try:
-            per_page = int(request.GET.get('per_page', 25))
-        except (TypeError, ValueError):
-            per_page = 25
-        if per_page not in OVERVIEW_PER_PAGE_OPTIONS:
-            per_page = 25
-
-        students = overview.filter_by_status(
-            overview.annotate_display_job(students.select_related('user').distinct()), status)
-        paginator = Paginator(students, per_page)
-        page_obj = paginator.get_page(request.GET.get('page'))
+        # 4. แท็บสถานะ + จำนวนต่อหน้า + แบ่งหน้า (ชิ้นส่วนกลาง coopstack.listing)
+        base = overview.annotate_display_job(students.select_related('user').distinct())
+        lst = listing.build_list(listing.list_params(request), base, DASHBOARD_TABS,
+                                 reverse('teacher-dashboard'), '#student-results')
+        page_obj = lst['page_obj']
         rows = overview.build_rows(page_obj.object_list)
 
-        params = request.GET.copy()
-        params.pop('page', None)
-        params['status'] = status
-        params['per_page'] = per_page
-
         context = {
+            **lst,
             'students': page_obj,
             'rows': rows,
-            'page_obj': page_obj,
-            'status': status,
-            'status_filters': overview.STATUS_FILTERS,
-            'per_page': per_page,
-            'per_page_options': OVERVIEW_PER_PAGE_OPTIONS,
-            'querystring': params.urlencode(),
             'required_weeks': REQUIRED_WEEKS,
             'required_hours': REQUIRED_TRAINING_HOURS,
             'search_query': search_query,

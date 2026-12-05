@@ -211,3 +211,30 @@ class TeacherDashboardViewTests(SupervisionTestCase):
             return len(ctx.captured_queries)
 
         self.assertEqual(count(25), count(100))
+
+
+class DashboardListingTests(SupervisionTestCase):
+    URL = "/teacher/dashboard/"
+
+    def setUp(self):
+        from supervision.tests.factories import make_teacher
+        self.client.force_login(make_teacher())
+
+    def test_dashboard_renders_tabs_with_counts(self):
+        for i in range(2):
+            make_job(make_student(f"6601{i:02d}"), status="APPROVED")
+        for i in range(3):
+            make_job(make_student(f"6602{i:02d}"), status="PENDING")
+        r = self.client.get(self.URL)
+        counts = {t["key"]: t["count"] for t in r.context["tabs"]}
+        self.assertEqual((counts["all"], counts["active"], counts["pending"]), (5, 2, 3))
+        self.assertEqual(r.context["status"], "all")
+        self.assertContains(r, 'role="tablist"')
+
+    def test_search_matches_student_name(self):
+        s = make_student("660777")
+        s.firstname = "ณัฐวรรณ"
+        s.save()
+        s.user.first_name = s.user.last_name = ""
+        s.user.save()
+        self.assertEqual(len(self.client.get(self.URL, {"q": "ณัฐ"}).context["rows"]), 1)
