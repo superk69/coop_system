@@ -121,6 +121,7 @@
             {% else %}
                 <form hx-post="{% url 'acknowledge-report' report.id %}" 
                       hx-target="#report-list-container"
+                      hx-include="#list-state"
                       hx-on:htmx:after-request="closeModal()"
                       class="flex flex-col gap-3">
                     {% csrf_token %}

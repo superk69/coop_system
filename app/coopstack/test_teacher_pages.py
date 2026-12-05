@@ -5,7 +5,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from coopstack.models import JobApplication, TrainingRecord
+from coopstack.models import JobApplication, TrainingRecord, WeeklyReport
 from supervision.tests.base import SupervisionTestCase
 from supervision.tests.factories import make_student, make_teacher
 
@@ -127,3 +127,50 @@ class JobPageTests(TeacherPageTestCase):
 
     def test_job_list_query_count_constant(self):
         self.assert_constant_queries(self.URL, lambda n: [self.job("APPROVED") for _ in range(n)], {"status": "all"})
+
+
+class ReportPageTests(TeacherPageTestCase):
+    URL = reverse("teacher-verify-report")
+
+    def report(self, week=1, status="PENDING", hours_ago=0, job=None, summary="พัฒนาระบบหน้าบ้านด้วย React"):
+        from supervision.tests.factories import make_job
+        job = job or make_job(make_student(f"66{WeeklyReport.objects.count() + 300:04d}"))
+        r = WeeklyReport.objects.create(job_application=job, week_number=week, work_summary=summary, status=status)
+        WeeklyReport.objects.filter(pk=r.pk).update(submitted_at=timezone.now() - datetime.timedelta(hours=hours_ago))
+        r.refresh_from_db()
+        return r
+
+    def test_report_default_tab_pending_oldest_first(self):
+        new, old = self.report(hours_ago=1), self.report(hours_ago=50)
+        self.report(status="ACKNOWLEDGED")
+        r = self.client.get(self.URL)
+        self.assertEqual(r.context["status"], "pending")
+        self.assertEqual(list(r.context["rows"]), [old, new])
+        self.assertEqual(tab_counts(r), {"pending": 2, "acknowledged": 1, "all": 3})
+
+    def test_report_summary_shows_text(self):
+        self.report(summary="พัฒนาระบบหน้าบ้านด้วย React และเชื่อมต่อ API")
+        r = self.client.get(self.URL)
+        self.assertContains(r, "พัฒนาระบบหน้าบ้านด้วย React")
+        self.assertNotContains(r, ">~<")
+
+    def test_acknowledge_keeps_tab_week_and_year(self):
+        a = self.report(week=3)
+        self.report(week=3), self.report(week=4)
+        year = str(a.job_application.academic_year)
+        r = self.client.post(reverse("acknowledge-report", args=[a.pk]),
+                             {"teacher_comment": "ดี", "status": "pending", "week": "3", "year": year,
+                              "per_page": "25", "page": "1"})
+        self.assertEqual((r.context["status"], r.context["state"]["week"], r.context["state"]["year"]),
+                         ("pending", "3", year))
+        self.assertEqual(tab_counts(r), {"pending": 1, "acknowledged": 1, "all": 2})
+
+    def test_acknowledge_keeps_submitted_time(self):
+        a = self.report(hours_ago=72)
+        before = a.submitted_at
+        self.client.post(reverse("acknowledge-report", args=[a.pk]), {"teacher_comment": ""})
+        a.refresh_from_db()
+        self.assertEqual((a.status, a.submitted_at), ("ACKNOWLEDGED", before))
+
+    def test_report_list_query_count_constant(self):
+        self.assert_constant_queries(self.URL, lambda n: [self.report() for _ in range(n)])

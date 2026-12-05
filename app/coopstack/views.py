@@ -805,59 +805,33 @@ def get_job_detail_modal(request, pk):
     return render(request, 'teacher/partials/verify_job_detail_modal.html', {'job': job})
 
 #---------Repoirt Verification Section ---------
+REPORT_TABS = [
+    listing.Tab("pending", "รอตรวจ", lambda qs: qs.filter(status="PENDING"), ("submitted_at", "pk")),
+    listing.Tab("acknowledged", "ตรวจแล้ว", lambda qs: qs.filter(status="ACKNOWLEDGED"), ("-submitted_at", "-pk")),
+    listing.Tab("all", "ทั้งหมด", lambda qs: qs, ("-submitted_at", "-pk")),
+]
+
+
 def get_report_verification_context(request):
-    search_query = request.GET.get('q', '')
-    week_filter = request.GET.get('week', '')
-    year_filter = request.GET.get('year', '')
-    
-    # Base Query: รายงานทั้งหมด เรียงจากใหม่ไปเก่า
-    reports = WeeklyReport.objects.select_related(
-        'job_application__student__user', 
-        'job_application'
-    ).order_by('-submitted_at')
-        
-    academic_year = set(reports.values_list('job_application__academic_year', flat=True).distinct())
-    academic_year = sorted(academic_year, reverse=True)
-    
-    # Search Filter
+    params = listing.list_params(request)
+    search_query = params.get('q', '')
+    week_filter = params.get('week', '')
+    year_filter = params.get('year', '')
+    reports = WeeklyReport.objects.select_related('job_application__student', 'job_application__company')
+    academic_year = sorted({y for y in reports.values_list('job_application__academic_year', flat=True) if y},
+                           reverse=True)
     if search_query:
-        reports = reports.filter(
-            Q(job_application__student__firstname__icontains=search_query) |
-            Q(job_application__student__lastname__icontains=search_query) |
-            Q(job_application__student__student_code__icontains=search_query)
-        )
-    # Year Filter
-    if year_filter:
-        reports = reports.filter(
-            job_application__academic_year__icontains=year_filter
-        )
+        reports = reports.filter(student_search_q('job_application__student__', search_query))
+    if year_filter.isdigit():
+        reports = reports.filter(job_application__academic_year=int(year_filter))
+    if week_filter.isdigit():
+        reports = reports.filter(week_number=int(week_filter))
+    context = listing.build_list(params, reports, REPORT_TABS, reverse('teacher-verify-report'),
+                                 '#report-list-container')
+    context.update({'search_query': search_query, 'week_filter': week_filter, 'year_filter': year_filter,
+                    'academic_year': academic_year, 'weeks': range(1, REQUIRED_WEEKS + 1)})
+    return context
 
-    if week_filter:
-        try:
-            week_num = int(week_filter)
-            reports = reports.filter(week_number=week_num)
-        except ValueError:
-            pass # กรณีค่า week ไม่ถูกต้อง
-    # --- แยกข้อมูล ---
-    
-    # 1. Pending List: รายงานที่ยังไม่ตรวจ (สถานะ PENDING)
-    pending_list = reports.filter(status='PENDING')
-    
-    # 2. History List: รายงานที่ตรวจแล้ว (APPROVED, REJECTED)
-    history_queryset = reports.exclude(status='PENDING')
-    
-    # ✅ Pagination สำหรับ History (10 รายการต่อหน้า)
-    paginator = Paginator(history_queryset, 5)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    return {
-        'pending_list': pending_list,
-        'page_obj': page_obj, # ใช้ page_obj แทน history_list
-        'search_query': search_query,
-        'total_count': history_queryset.count(),
-        'academic_year': academic_year
-    }
 
 class TeacherVerifyReportView(TeacherBaseView):
     def get(self, request):
@@ -879,11 +853,10 @@ def acknowledge_report(request, pk):
         comment = request.POST.get('teacher_comment')
         
         report.status = 'ACKNOWLEDGED'
-        report.teacher_comment = comment
-        report.submitted_at = timezone.now()
-        report.save()
-        
-        messages.success(request, f"รับทราบรายงาน Week {report.week_number} ของ {report.job_application.student.user.get_full_name()} แล้ว")
+        report.teacher_comment = comment or ''
+        report.save(update_fields=['status', 'teacher_comment'])  # keep submitted_at = when the student sent it
+        student = report.job_application.student
+        messages.success(request, f"ตรวจรายงานสัปดาห์ที่ {report.week_number} ของ {student.firstname} {student.lastname} แล้ว")
         
         # คืนค่า List ใหม่กลับไปอัปเดตหน้าจอ
         return render(request, 'teacher/partials/report_list.html', get_report_verification_context(request))
