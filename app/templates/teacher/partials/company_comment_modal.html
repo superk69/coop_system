@@ -16,6 +16,7 @@
 
         <form hx-post="{% url 'save-company-comment' company.id %}" 
               hx-target="#company-list-container"
+              hx-include="#list-state"
               hx-on:htmx:after-request="closeModal()"
               class="flex flex-col">
             {% csrf_token %}

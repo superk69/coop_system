@@ -582,46 +582,32 @@ def get_student_detail_modal(request, student_id):
 # ---- company management views ----
 
 def get_company_summary_context(request):
-    search_query = request.GET.get('q', '')
-    
-    companies = CompanyMaster.objects.all().order_by('name')
-    all_companies = companies.count()
-    
+    """All companies with intern count / years / positions, counted through JobApplication.company (FK)."""
+    params = listing.list_params(request)
+    search_query = params.get('q', '')
+    active = Q(job_applications__status__in=['APPROVED', 'COMPLETED'])
+    companies = CompanyMaster.objects.annotate(student_count=Count('job_applications', filter=active))
+    all_companies = CompanyMaster.objects.count()
     if search_query:
-        companies = companies.filter(Q(name__icontains=search_query)|Q(teacher_notes__icontains=search_query))
+        companies = companies.filter(Q(name__icontains=search_query) | Q(address__icontains=search_query) |
+                                     Q(teacher_notes__icontains=search_query))
+    context = listing.build_list(params, companies.order_by('name', 'pk'), None,
+                                 reverse('teacher-company-summary'), '#company-list-container')
 
-    company_list = []
-    for comp in companies:
-        jobs = JobApplication.objects.filter(company__name__icontains=comp.name, status__in=['APPROVED','COMPLETED'])
-
-        if not jobs.exists() and search_query: 
-             pass
-
-        years = jobs.values_list('academic_year', flat=True).distinct().order_by('-academic_year') # รายการปีการศึกษา
-        positions = jobs.values_list('position', flat=True).distinct() # รายการตำแหน่ง
-        student_count = jobs.count()
-
-        company_list.append({
-            'id': comp.id,
-            'name': comp.name,
-            'address': comp.address or "-",
-            'phone': getattr(comp, 'phone', '-'), # ถ้ามี field phone
-            'teacher_notes': comp.teacher_notes,
-            'years': [y for y in years if y], # กรอง None
-            'positions': list(positions),
-            'student_count': student_count,
-            'has_history': student_count > 0,
-        })
-
-    paginator = Paginator(company_list, 10)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    return {
-        'page_obj': page_obj,
-        'all_companies': all_companies,
-        'search_query': search_query
-    }
+    page_companies = list(context['rows'])
+    years, positions = {}, {}
+    for cid, year, position in (JobApplication.objects
+                                .filter(company__in=page_companies, status__in=['APPROVED', 'COMPLETED'])
+                                .values_list('company_id', 'academic_year', 'position').distinct()):
+        if year:
+            years.setdefault(cid, set()).add(year)
+        if position:
+            positions.setdefault(cid, set()).add(position)
+    for c in page_companies:
+        c.years = sorted(years.get(c.pk, ()), reverse=True)
+        c.positions = sorted(positions.get(c.pk, ()))
+    context.update({'rows': page_companies, 'all_companies': all_companies, 'search_query': search_query})
+    return context
 
 
 class TeacherCompanySummaryView(TeacherBaseView):

@@ -5,7 +5,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from coopstack.models import JobApplication, TrainingRecord, WeeklyReport
+from coopstack.models import CompanyMaster, JobApplication, TrainingRecord, WeeklyReport
 from supervision.tests.base import SupervisionTestCase
 from supervision.tests.factories import make_student, make_teacher
 
@@ -219,3 +219,46 @@ class EvaluationPageTests(TeacherPageTestCase):
 
     def test_eval_list_query_count_constant(self):
         self.assert_constant_queries(self.URL, lambda n: [self.job_with_eval("SUBMITTED") for _ in range(n)])
+
+
+class CompanyPageTests(TeacherPageTestCase):
+    URL = reverse("teacher-company-summary")
+
+    def company_with_jobs(self, name, n=1, status="APPROVED"):
+        from supervision.tests.factories import make_company, make_job
+        c = make_company(name)
+        for _ in range(n):
+            make_job(make_student(f"66{JobApplication.objects.count() + 700:04d}"), company=c, status=status)
+        return c
+
+    def row_for(self, response, company):
+        return next(r for r in response.context["rows"] if r.pk == company.pk)
+
+    def test_company_counts_use_fk_not_name_match(self):
+        abc = self.company_with_jobs("ABC")
+        abc_th = self.company_with_jobs("ABC Thailand")
+        r = self.client.get(self.URL)
+        self.assertEqual((self.row_for(r, abc).student_count, self.row_for(r, abc_th).student_count), (1, 1))
+
+    def test_company_without_students_listed(self):
+        from supervision.tests.factories import make_company
+        empty = make_company("ไม่มีนักศึกษา")
+        self.company_with_jobs("มีนักศึกษา")
+        r = self.client.get(self.URL)
+        self.assertEqual(self.row_for(r, empty).student_count, 0)
+        self.assertContains(r, "ไม่มีนักศึกษา")
+
+    def test_save_comment_keeps_search_and_page(self):
+        from supervision.tests.factories import make_company
+        for i in range(30):
+            make_company(f"บริษัทค้นหา {i:02d}")
+        target = make_company("บริษัทค้นหา 99")
+        r = self.client.post(reverse("save-company-comment", args=[target.pk]),
+                             {"teacher_notes": "ดีมาก", "q": "ค้นหา", "per_page": "25", "page": "2"})
+        self.assertEqual((r.context["state"]["q"], r.context["page_obj"].number), ("ค้นหา", 2))
+        target.refresh_from_db()
+        self.assertEqual(target.teacher_notes, "ดีมาก")
+
+    def test_company_list_query_count_constant(self):
+        self.assert_constant_queries(
+            self.URL, lambda n: [self.company_with_jobs(f"C{CompanyMaster.objects.count():03d}", 2) for _ in range(n)])
