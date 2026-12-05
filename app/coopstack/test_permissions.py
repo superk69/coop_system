@@ -135,3 +135,70 @@ class TeacherMethodLimitTests(SupervisionTestCase):
         self.assertEqual(r.status_code, 200)
         self.training.refresh_from_db()
         self.assertEqual(self.training.status, "APPROVED")
+
+
+SCORE_FIELDS = [f"q{i}_{j}" for i in range(1, 6) for j in range(1, 4)]
+
+
+class CompanyEvaluationOwnershipTests(SupervisionTestCase):
+    def setUp(self):
+        from coopstack.models import CompanyProfile
+        from supervision.tests.factories import make_company, make_job
+        self.company_a, self.company_b = make_company("บริษัท A"), make_company("บริษัท B")
+        self.user = User.objects.create_user("coa", "coa@x.com", "pass!12345", role=User.Role.COMPANY)
+        CompanyProfile.objects.create(user=self.user, company=self.company_a)
+        self.job_a = make_job(make_student("660001", "a@ubu.ac.th"), self.company_a)
+        self.job_b = make_job(make_student("660002", "b@ubu.ac.th"), self.company_b)
+        self.client.force_login(self.user)
+
+    def modal(self, job):
+        return self.client.get(reverse("get-evaluation-modal", args=[job.pk]), HTTP_HX_REQUEST="true")
+
+    def save(self, job, score="5"):
+        data = {f: score for f in SCORE_FIELDS} | {"strengths": "ขยัน", "weaknesses": "ไม่มี"}
+        return self.client.post(reverse("save-evaluation", args=[job.pk]), data, HTTP_HX_REQUEST="true")
+
+    def test_own_job_modal_ok(self):
+        self.assertEqual(self.modal(self.job_a).status_code, 200)
+
+    def test_other_company_modal_404(self):
+        self.assertEqual(self.modal(self.job_b).status_code, 404)
+
+    def test_other_company_modal_creates_nothing(self):
+        from coopstack.models import Evaluation
+        before = Evaluation.objects.count()
+        self.modal(self.job_b)
+        self.assertEqual(Evaluation.objects.count(), before)
+
+    def test_other_company_save_404(self):
+        from coopstack.models import Evaluation
+        ev = Evaluation.objects.create(job_application=self.job_b)
+        self.assertEqual(self.save(self.job_b).status_code, 404)
+        ev.refresh_from_db()
+        self.assertEqual((ev.q1_1, ev.status), (0, "DRAFT"))
+
+    def test_own_job_save_ok(self):
+        from coopstack.models import Evaluation
+        self.modal(self.job_a)
+        self.assertEqual(self.save(self.job_a).status_code, 200)
+        self.assertEqual(Evaluation.objects.get(job_application=self.job_a).status, "SUBMITTED")
+
+    def test_pending_job_404(self):
+        from supervision.tests.factories import make_job
+        pending = make_job(make_student("660003", "c@ubu.ac.th"), self.company_a, status="PENDING")
+        self.assertEqual(self.modal(pending).status_code, 404)
+
+    def test_company_without_profile_gets_404(self):
+        other = User.objects.create_user("cob", "cob@x.com", "pass!12345", role=User.Role.COMPANY)
+        self.client.force_login(other)
+        self.assertEqual(self.modal(self.job_a).status_code, 404)
+
+    def test_teacher_and_anonymous_blocked(self):
+        self.client.force_login(make_teacher())
+        self.assertEqual(self.modal(self.job_a).status_code, 403)
+        self.client.logout()
+        self.assertNotEqual(self.modal(self.job_a).status_code, 200)
+
+    def test_get_save_405(self):
+        r = self.client.get(reverse("save-evaluation", args=[self.job_a.pk]))
+        self.assertEqual(r.status_code, 405)

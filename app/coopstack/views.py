@@ -19,7 +19,7 @@ from django.db.models import Count, Q, Avg, Sum
 from django.db import transaction
 from django.utils import timezone
 from django.urls import reverse
-from django.http import HttpResponse, HttpResponseForbidden, FileResponse
+from django.http import HttpResponse, HttpResponseForbidden, FileResponse, Http404
 from datetime import date, timedelta, datetime
 from django.contrib.auth.models import User
 import random, string
@@ -1192,8 +1192,18 @@ class CompanyEvaluationListView(CompanyBaseView):
         return render(request, 'company/evaluation_list.html', {'students': students, 'company': company_profile.company})
 
 # --- HTMX Views ---
+def company_job_or_404(request, job_id):
+    """The job only if it belongs to the logged-in company and is approved/completed; otherwise Http404."""
+    profile = CompanyProfile.objects.filter(user=request.user).first()
+    if profile is None:
+        raise Http404
+    return get_object_or_404(JobApplication, pk=job_id, company_id=profile.company_id,
+                             status__in=['APPROVED', 'COMPLETED'])
+
+
+@company_required
 def get_evaluation_modal(request, job_id):
-    job = get_object_or_404(JobApplication, pk=job_id)
+    job = company_job_or_404(request, job_id)
     eval_obj, created = Evaluation.objects.get_or_create(job_application=job)
     
     # สร้าง Form โดยดึงค่าจาก eval_obj มาแสดง (Instance)
@@ -1208,9 +1218,11 @@ def get_evaluation_modal(request, job_id):
     return render(request, 'company/partials/evaluation_modal.html', context)
 
 # ... (ส่วน save_evaluation) ...
+@company_required
+@require_POST
 def save_evaluation(request, job_id):
     if request.method == "POST":
-        job = get_object_or_404(JobApplication, pk=job_id)
+        job = company_job_or_404(request, job_id)
         eval_obj = get_object_or_404(Evaluation, job_application=job)
 
         if eval_obj.status == 'APPROVED':
