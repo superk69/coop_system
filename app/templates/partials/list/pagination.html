@@ -1,0 +1,22 @@
+<div class="flex flex-col md:flex-row justify-between items-center gap-3 p-4 border-t border-base-200">
+    <div class="text-sm text-gray-500">
+        {% if page_obj.paginator.count %}แสดง {{ page_obj.start_index }}–{{ page_obj.end_index }} จาก {{ page_obj.paginator.count }} รายการ{% else %}ไม่มีรายการ{% endif %}
+    </div>
+    {% if page_obj.has_other_pages %}
+    <div class="join">
+        {% if page_obj.has_previous %}
+        <button type="button" class="join-item btn btn-sm" hx-get="{{ list_url }}?page={{ page_obj.previous_page_number }}&{{ querystring }}" hx-target="{{ target }}">«</button>
+        {% endif %}
+        {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <button type="button" class="join-item btn btn-sm btn-active">{{ num }}</button>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+            <button type="button" class="join-item btn btn-sm" hx-get="{{ list_url }}?page={{ num }}&{{ querystring }}" hx-target="{{ target }}">{{ num }}</button>
+            {% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}
+        <button type="button" class="join-item btn btn-sm" hx-get="{{ list_url }}?page={{ page_obj.next_page_number }}&{{ querystring }}" hx-target="{{ target }}">»</button>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>

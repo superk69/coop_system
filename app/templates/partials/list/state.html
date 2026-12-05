@@ -1,0 +1,4 @@
+{# Current list state; action buttons/modals send it with hx-include="#list-state" so the list re-renders in place. #}
+<form id="list-state" class="hidden" aria-hidden="true">
+    {% for key, value in state.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+</form>

@@ -1,0 +1,6 @@
+<div class="form-control w-full md:w-32">
+    <label class="label py-1"><span class="label-text font-bold">แสดงต่อหน้า</span></label>
+    <select name="per_page" class="select select-bordered w-full">
+        {% for n in per_page_options %}<option value="{{ n }}" {% if n == per_page %}selected{% endif %}>{{ n }} รายการ</option>{% endfor %}
+    </select>
+</div>

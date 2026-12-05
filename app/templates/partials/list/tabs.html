@@ -1,0 +1,13 @@
+{% if tabs %}
+<div role="tablist" class="tabs tabs-box bg-base-100 shadow-sm w-fit max-w-full overflow-x-auto flex-nowrap">
+    {% for t in tabs %}
+    <a role="tab" class="tab whitespace-nowrap gap-2 {% if t.active %}tab-active font-bold{% endif %}"
+       {% if t.active %}aria-selected="true"{% else %}aria-selected="false"{% endif %}
+       hx-get="{{ list_url }}?status={{ t.key }}{% if tab_querystring %}&{{ tab_querystring }}{% endif %}"
+       hx-target="{{ target }}" hx-swap="innerHTML">
+        {{ t.label }}
+        <span class="badge badge-sm {% if t.active %}badge-primary text-white{% else %}badge-ghost{% endif %}">{{ t.count }}</span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
