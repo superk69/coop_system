@@ -20,12 +20,17 @@ class Tab:
 
 
 def list_params(request) -> QueryDict:
-    """GET params; on POST, list-state keys sent with the action (hx-include="#list-state") override them."""
+    """GET params; on POST/DELETE, list-state keys sent with the action (hx-include="#list-state") override them."""
     params = request.GET.copy()
     if request.method == "POST":
-        for key in LIST_STATE_KEYS:
-            if key in request.POST:
-                params[key] = request.POST[key]
+        sent = request.POST
+    elif request.method == "DELETE" and request.content_type == "application/x-www-form-urlencoded":
+        sent = QueryDict(request.body, encoding=request.encoding)  # htmx 1.x puts DELETE params in the body
+    else:
+        sent = {}
+    for key in LIST_STATE_KEYS:
+        if key in sent:
+            params[key] = sent[key]
     return params
 
 

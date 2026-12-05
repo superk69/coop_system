@@ -102,8 +102,16 @@
                 <h3 class="font-bold text-gray-700 text-xl">รายการประกาศล่าสุด</h3>
             </div>
 
-            <div id="news-list-container" class="space-y-4">
-                {% include 'partials/news_list.html' %}
+            <form class="flex flex-col sm:flex-row gap-3 items-end" hx-get="{% url 'teacher-news' %}" hx-target="#news-list-container"
+                  hx-trigger="change from:select, keyup delay:500ms from:input">
+                <div class="form-control w-full">
+                    <label class="label py-1"><span class="label-text font-bold">ค้นหาประกาศ</span></label>
+                    <input type="text" name="q" value="{{ search_query }}" placeholder="หัวข้อ, เนื้อหา..." class="input input-bordered w-full" />
+                </div>
+                {% include "partials/list/per_page.html" %}
+            </form>
+            <div id="news-list-container">
+                {% include 'teacher/partials/news_table.html' %}
             </div>
         </div>
 

@@ -915,17 +915,23 @@ def acknowledge_evaluation(request, eval_id):
         return render(request, 'teacher/partials/evaluation_list.html', get_evaluation_list_context(request))
 
 # ----Announcement Section----
-def get_announcement_list_context():
-    return {
-        'news_list': Announcement.objects.all()
-    }
+def get_announcement_list_context(request):
+    params = listing.list_params(request)
+    search_query = params.get('q', '')
+    news = Announcement.objects.all()
+    if search_query:
+        news = news.filter(Q(title__icontains=search_query) | Q(content__icontains=search_query))
+    context = listing.build_list(params, news.order_by('-is_pinned', '-created_at', '-pk'), None,
+                                 reverse('teacher-news'), '#news-list-container')
+    context['search_query'] = search_query
+    return context
 
 class TeacherNewsView(TeacherBaseView):
     def get(self, request):
-        context = {
-            'form': AnnouncementForm(),
-            'news_list': Announcement.objects.all()
-        }
+        context = get_announcement_list_context(request)
+        if request.headers.get('HX-Request'):
+            return render(request, 'teacher/partials/news_table.html', context)
+        context['form'] = AnnouncementForm()
         return render(request, 'teacher/news.html', context)
 
 
@@ -942,7 +948,7 @@ def create_announcement(request):
 def delete_announcement(request, pk):
     item = get_object_or_404(Announcement, pk=pk)
     item.delete()
-    return render(request, 'partials/news_list.html', get_announcement_list_context())
+    return render(request, 'teacher/partials/news_table.html', get_announcement_list_context(request))
 
 # --create_company_account_view--
 # --- Helper Functions ---
@@ -959,32 +965,26 @@ def generate_random_password(length=8):
     chars = string.ascii_letters + string.digits
     return ''.join(random.choice(chars) for _ in range(length))
 
-def get_account_context(search_query=''):
+def get_account_context(request):
+    params = listing.list_params(request)
+    search_query = params.get('q', '')
     year = get_current_year()
-    # ดึงข้อมูล Profile ในปีปัจจุบัน
-    profiles = CompanyProfile.objects.filter(academic_year=year).select_related('user', 'company').order_by('-id')
+    profiles = CompanyProfile.objects.filter(academic_year=year).select_related('user', 'company')
     if search_query:
-        profiles = profiles.filter(
-            Q(company__name__icontains=search_query) |
-            Q(user__username__icontains=search_query)
-        )
- 
-    return {
-        'profiles': profiles,
-        'current_year': year,
-        'search_query': search_query
-    }
+        profiles = profiles.filter(Q(company__name__icontains=search_query) |
+                                   Q(user__username__icontains=search_query))
+    context = listing.build_list(params, profiles.order_by('-id'), None, reverse('teacher-company-account'),
+                                 '#account-list-container')
+    context.update({'current_year': year, 'search_query': search_query})
+    return context
 
 
 class TeacherCompanyAccountView(TeacherBaseView):
     def get(self, request):
-        search_query = request.GET.get('q', '')
-        
-        # HTMX Search Request
+        context = get_account_context(request)
         if request.headers.get('HX-Request'):
-            return render(request, 'partials/company_account_list.html', get_account_context(search_query))
-            
-        return render(request, 'teacher/company_account.html', get_account_context())
+            return render(request, 'teacher/partials/company_account_list.html', context)
+        return render(request, 'teacher/company_account.html', context)
     
 
 def get_account_modal(request, pk=None):
@@ -1022,7 +1022,7 @@ def save_account(request, pk=None):
         
         if not company:
             messages.error(request, "กรุณาระบุบริษัท")
-            return render(request, 'teacher/partials/company_account_list.html', get_account_context())
+            return render(request, 'teacher/partials/company_account_list.html', get_account_context(request))
 
         if pk:
             # --- Update ---
@@ -1048,12 +1048,12 @@ def save_account(request, pk=None):
             # เช็คก่อนว่าบริษัทนี้มีบัญชีในปีนี้หรือยัง
             if CompanyProfile.objects.filter(company=company, academic_year=current_year).exists():
                 messages.error(request, f"บริษัท {company.name} มีบัญชีในปี {current_year} แล้ว")
-                return render(request, 'teacher/partials/company_account_list.html', get_account_context())
+                return render(request, 'teacher/partials/company_account_list.html', get_account_context(request))
 
             # เช็ค Username ซ้ำ
             if User.objects.filter(username=username).exists():
                 messages.error(request, f"Username '{username}' มีผู้ใช้งานแล้ว")
-                return render(request, 'teacher/partials/company_account_list.html', get_account_context())
+                return render(request, 'teacher/partials/company_account_list.html', get_account_context(request))
 
             # 1. Create User
             user = User.objects.create_user(username=username, password=password, role=User.Role.COMPANY)
@@ -1068,7 +1068,7 @@ def save_account(request, pk=None):
             )
             messages.success(request, f"สร้างบัญชี {username} สำเร็จ")
 
-        return render(request, 'teacher/partials/company_account_list.html', get_account_context())
+        return render(request, 'teacher/partials/company_account_list.html', get_account_context(request))
 
 @transaction.atomic
 def delete_account(request, pk):
@@ -1078,7 +1078,7 @@ def delete_account(request, pk):
     # ลบ User (Profile จะถูกลบตามเพราะ on_delete=CASCADE)
     user.delete()
     
-    return render(request, 'teacher/partials/company_account_list.html', get_account_context())
+    return render(request, 'teacher/partials/company_account_list.html', get_account_context(request))
 
 @transaction.atomic
 def auto_generate_accounts(request):
@@ -1124,7 +1124,7 @@ def auto_generate_accounts(request):
     else:
         messages.info(request, "ข้อมูลครบถ้วนแล้ว ไม่มีบัญชีที่ต้องสร้างเพิ่ม")
 
-    return render(request, 'teacher/partials/company_account_list.html', get_account_context())
+    return render(request, 'teacher/partials/company_account_list.html', get_account_context(request))
 
 # ==============================================================================
 # 3. Company System

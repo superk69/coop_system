@@ -23,6 +23,7 @@
 
         <form hx-post="{% if profile %}{% url 'update-account' profile.id %}{% else %}{% url 'save-account' %}{% endif %}" 
               hx-target="#account-list-container"
+              hx-include="#list-state"
               hx-on:htmx:after-request="closeModal()"
               class="flex flex-col">
             {% csrf_token %}

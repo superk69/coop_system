@@ -31,6 +31,8 @@
         <button class="btn btn-warning text-white shadow-md gap-2"
                 hx-post="{% url 'auto-gen-accounts' %}"
                 hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                hx-target="#account-list-container"
+                hx-include="#list-state"
                 hx-confirm="ระบบจะสร้างบัญชีให้บริษัทที่มีนักศึกษาฝึกงานในปีนี้ (ที่ยังไม่มีบัญชี) โดยอัตโนมัติ ยืนยันหรือไม่?">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
             สร้างบัญชีรวม (Auto)
@@ -44,6 +46,20 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
             สร้างบัญชีใหม่
         </button>
+    </div>
+</div>
+
+<div class="card bg-base-100 shadow-lg mb-6">
+    <div class="card-body p-4 md:p-6">
+        <form class="flex flex-col md:flex-row gap-4 items-end"
+              hx-get="{% url 'teacher-company-account' %}" hx-target="#account-list-container"
+              hx-trigger="change from:select, keyup delay:500ms from:input">
+            <div class="form-control w-full md:w-80">
+                <label class="label py-1"><span class="label-text font-bold">ค้นหาบัญชี</span></label>
+                <input type="text" name="q" value="{{ search_query }}" placeholder="ชื่อบริษัท, ชื่อผู้ใช้..." class="input input-bordered w-full" />
+            </div>
+            {% include "partials/list/per_page.html" %}
+        </form>
     </div>
 </div>
 

@@ -1,0 +1,39 @@
+{% load supervision_tags %}
+{% include "partials/list/state.html" %}
+<div class="card bg-base-100 shadow-md border border-base-200">
+    <div class="overflow-x-auto">
+        <table class="table w-full">
+            <thead class="bg-base-200/60 text-gray-600 text-sm">
+                <tr>
+                    <th class="pl-6">หัวข้อ</th>
+                    <th class="text-center">ปักหมุด</th>
+                    <th>วันที่</th>
+                    <th class="text-center">ไฟล์แนบ</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for news in rows %}
+                <tr class="hover border-b border-base-200">
+                    <td class="pl-6 max-w-sm">
+                        <div class="font-medium text-gray-800">{{ news.title }}</div>
+                        {% if news.content %}<div class="text-xs text-gray-500 line-clamp-2">{{ news.content }}</div>{% endif %}
+                        {% if not news.is_published %}<span class="badge badge-sm badge-warning badge-outline mt-1">ฉบับร่าง</span>{% endif %}
+                    </td>
+                    <td class="text-center">{% if news.is_pinned %}<span title="ปักหมุด">📌</span>{% else %}<span class="text-gray-300">—</span>{% endif %}</td>
+                    <td class="whitespace-nowrap text-sm text-gray-600">{{ news.created_at.date|thai_date:False }}<div class="text-xs text-gray-400">{{ news.created_at|time:"H:i" }} น.</div></td>
+                    <td class="text-center">{% if news.attachment %}<a href="{{ news.attachment.url }}" target="_blank" rel="noopener" class="link link-primary text-sm">ดาวน์โหลด</a>{% else %}<span class="text-gray-300">—</span>{% endif %}</td>
+                    <td class="text-right">
+                        <button type="button" class="btn btn-sm btn-ghost text-error"
+                                hx-delete="{% url 'delete-announcement' news.id %}" hx-target="#news-list-container"
+                                hx-include="#list-state" hx-confirm="ยืนยันการลบประกาศนี้?">ลบ</button>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center py-10 text-gray-400">ยังไม่มีประกาศ</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "partials/list/pagination.html" %}
+</div>

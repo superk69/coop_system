@@ -262,3 +262,59 @@ class CompanyPageTests(TeacherPageTestCase):
     def test_company_list_query_count_constant(self):
         self.assert_constant_queries(
             self.URL, lambda n: [self.company_with_jobs(f"C{CompanyMaster.objects.count():03d}", 2) for _ in range(n)])
+
+
+class AccountAndNewsPageTests(TeacherPageTestCase):
+    def accounts(self, n, prefix="บริษัทบัญชี"):
+        from coopstack.models import CompanyProfile, User
+        from coopstack.views import get_current_year
+        from supervision.tests.factories import make_company
+        out = []
+        for i in range(n):
+            u = User.objects.create_user(f"acc{CompanyProfile.objects.count():03d}", None, "x", role=User.Role.COMPANY)
+            out.append(CompanyProfile.objects.create(user=u, company=make_company(f"{prefix} {i:02d}"),
+                                                     academic_year=get_current_year()))
+        return out
+
+    def news(self, n, title="ประกาศ"):
+        from coopstack.models import Announcement
+        return [Announcement.objects.create(title=f"{title} {i:02d}", content="เนื้อหา") for i in range(n)]
+
+    def test_account_search_renders_partial(self):
+        self.accounts(2)
+        r = self.client.get(reverse("teacher-company-account"), {"q": "บัญชี"}, HTTP_HX_REQUEST="true")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.templates[0].name, "teacher/partials/company_account_list.html")
+        self.assertEqual(len(r.context["rows"]), 2)
+
+    def test_delete_keeps_search_and_page(self):
+        accs = self.accounts(30)
+        r = self.client.delete(reverse("delete-account", args=[accs[0].pk]) + "?q=บัญชี&per_page=25&page=2")
+        self.assertEqual((r.context["state"]["q"], r.context["page_obj"].number), ("บัญชี", 2))
+        items = self.news(30)
+        r = self.client.delete(reverse("delete-announcement", args=[items[0].pk]) + "?q=ประกาศ&per_page=25&page=2")
+        self.assertEqual((r.context["state"]["q"], r.context["page_obj"].number), ("ประกาศ", 2))
+
+    def test_news_table_paginates_25(self):
+        self.news(30)
+        r = self.client.get(reverse("teacher-news"))
+        self.assertEqual(len(r.context["rows"]), 25)
+        self.assertContains(r, 'id="list-state"')
+
+    def test_student_news_page_unchanged(self):
+        from supervision.tests.factories import make_job
+        s = make_student("669999")
+        make_job(s)
+        self.news(2)
+        self.client.force_login(s.user)
+        r = self.client.get(reverse("student-news"))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("teacher/partials/news_table.html", [t.name for t in r.templates])
+
+    def test_delete_with_state_in_body_like_htmx(self):
+        """htmx 1.9 sends hx-include values of a DELETE request in the form-encoded body, not the query string."""
+        items = self.news(30)
+        r = self.client.delete(reverse("delete-announcement", args=[items[0].pk]),
+                               "q=%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%81%E0%B8%B2%E0%B8%A8&per_page=25&page=2",
+                               content_type="application/x-www-form-urlencoded")
+        self.assertEqual((r.context["state"]["q"], r.context["page_obj"].number), ("ประกาศ", 2))
