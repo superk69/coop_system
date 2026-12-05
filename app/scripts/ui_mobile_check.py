@@ -23,7 +23,11 @@ from playwright.sync_api import sync_playwright
 
 STUDENT_PAGES = ["/student/dashboard/", "/student/training/", "/student/job/", "/student/report/",
                  "/supervision/student/", "/student/news/"]
-TEACHER_PAGES = ["/teacher/dashboard/"]
+TEACHER_PAGES = ["/teacher/dashboard/", "/teacher/verify-training/", "/teacher/verify-job/",
+                 "/teacher/verify-report/", "/teacher/verify-evaluation/", "/teacher/news/",
+                 "/teacher/company-summary/", "/teacher/company-account/"]
+TABBED_TEACHER_PAGES = {"/teacher/dashboard/", "/teacher/verify-training/", "/teacher/verify-job/",
+                        "/teacher/verify-report/", "/teacher/verify-evaluation/"}
 PHONES = [(360, 740), (390, 844)]
 MIN_TAP = 44
 
@@ -123,9 +127,23 @@ def main():
         page.on("pageerror", lambda e: errors.append(str(e)))
         login(page, args.teacher)
         for url in TEACHER_PAGES:
+            errors.clear()
             page.goto(args.base + url)
             page.wait_for_load_state("networkidle")
             page.wait_for_timeout(700)
+            if not page.locator("#list-state").count():
+                problems.append(f"teacher {url}: list state (#list-state) missing")
+            if url in TABBED_TEACHER_PAGES:
+                if page.locator('[role=tab][aria-selected="true"]').count() != 1:
+                    problems.append(f"teacher {url}: expected exactly one active tab")
+                if url == "/teacher/verify-training/" and page.locator("[role=tab]").count() > 1:
+                    second = page.locator("[role=tab]").nth(1)
+                    label = second.inner_text().split()[0]
+                    second.click()
+                    page.wait_for_timeout(900)
+                    active = page.locator('[role=tab][aria-selected="true"]').inner_text()
+                    if label not in active:
+                        problems.append(f"teacher {url}: clicking tab '{label}' did not switch (active: {active!r})")
             if errors:
                 problems.append(f"teacher {url}: JS errors {errors}")
             page.screenshot(path=os.path.join(args.out, f"teacher{url.strip('/').replace('/', '_')}.png"),
