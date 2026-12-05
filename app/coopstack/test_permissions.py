@@ -38,6 +38,11 @@ class RoleRequiredTests(SupervisionTestCase):
         self.assertTrue(r["HX-Redirect"].startswith(reverse("login")))
         self.assertIn("next=", r["HX-Redirect"])
 
+    def test_htmx_next_is_the_page_not_the_fragment(self):
+        r = self.call(_teacher_view, AnonymousUser(), HTTP_HX_REQUEST="true",
+                      HTTP_HX_CURRENT_URL="http://testserver/teacher/verify-training/?page=2")
+        self.assertIn("next=/teacher/verify-training/%3Fpage%3D2", r["HX-Redirect"])
+
     def test_wrong_role_forbidden(self):
         self.assertEqual(self.call(_teacher_view, make_student().user).status_code, 403)
 
