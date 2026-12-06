@@ -274,6 +274,7 @@ class WeeklyReport(models.Model):
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'รอตรวจ'
         ACKNOWLEDGED = 'ACKNOWLEDGED', 'ตรวจแล้ว'
+        REJECTED = 'REJECTED', 'ไม่รับรอง'
 
     job_application = models.ForeignKey(JobApplication, on_delete=models.CASCADE, related_name='reports')
     week_number = models.IntegerField(verbose_name="สัปดาห์ที่")
