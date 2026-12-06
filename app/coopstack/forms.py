@@ -269,6 +269,12 @@ class WeeklyReportForm(forms.ModelForm):
             raise forms.ValidationError("สัปดาห์ต้องเริ่มต้นที่ 1")
         return week
 
+class WeeklyReportResubmitForm(WeeklyReportForm):
+    """ แก้ไขรายงานที่อาจารย์ไม่รับรอง (สัปดาห์เดิม ไม่ให้แก้เลขสัปดาห์) """
+    class Meta(WeeklyReportForm.Meta):
+        fields = ['work_summary', 'problems', 'knowledge_gained', 'supervisor_feedback']
+
+
 # ==========================================
 # 3. Teacher Forms (Action Forms)
 # ==========================================

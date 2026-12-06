@@ -80,6 +80,8 @@
                         <div class="font-bold">⚠ รายงานสัปดาห์ที่ {{ report.week_number }} ไม่ได้รับรอง</div>
                         <div class="text-sm break-words">เหตุผล: {{ report.teacher_comment }}</div>
                     </div>
+                    <button hx-get="{% url 'student-report-resubmit' report.id %}" hx-target="#modal_container" hx-swap="innerHTML"
+                            class="btn btn-error text-white w-full sm:w-auto min-h-11">แก้ไขแล้วส่งใหม่</button>
                 </div>
                 {% endfor %}
             </div>

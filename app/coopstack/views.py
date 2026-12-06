@@ -34,7 +34,7 @@ from .models import (
 )
 from .forms import (
     StudentRegisterForm, TrainingRecordForm, 
-    JobApplicationForm, WeeklyReportForm, 
+    JobApplicationForm, WeeklyReportForm, WeeklyReportResubmitForm, 
     EvaluationForm, AnnouncementForm, 
     TeacherVerifyJobForm, TeacherVerifyReportForm,
     TeacherCompanyCommentForm, StudentRegisterForm
@@ -415,6 +415,33 @@ class ReportDetailView(StudentBaseView):
         report = get_object_or_404(WeeklyReport, pk=pk, job_application__student__user=request.user)
         # ส่ง HTML รายละเอียดไปใส่ใน Modal Container
         return render(request, 'student/partials/report_detail_modal.html', {'report': report})
+
+
+class ReportResubmitView(StudentBaseView):
+    """ แก้ไขรายงานที่ไม่รับรองแล้วส่งใหม่ (แก้ record เดิม เก็บเฉพาะฉบับล่าสุด) """
+
+    def get_report(self, request, pk):
+        return get_object_or_404(WeeklyReport, pk=pk, job_application__student__user=request.user, status='REJECTED')
+
+    def get(self, request, pk):
+        report = self.get_report(request, pk)
+        return render(request, 'student/partials/report_resubmit_modal.html',
+                      {'report': report, 'form': WeeklyReportResubmitForm(instance=report)})
+
+    def post(self, request, pk):
+        report = self.get_report(request, pk)
+        form = WeeklyReportResubmitForm(request.POST, instance=report)
+        if not form.is_valid():
+            return render(request, 'student/partials/report_resubmit_modal.html', {'report': report, 'form': form})
+        report = form.save(commit=False)
+        report.status = 'PENDING'
+        report.submitted_at = timezone.now()
+        report.save(update_fields=['work_summary', 'problems', 'knowledge_gained', 'supervisor_feedback',
+                                   'status', 'submitted_at'])
+        messages.success(request, f"ส่งรายงานสัปดาห์ที่ {report.week_number} ใหม่เรียบร้อยแล้ว")
+        response = HttpResponse(status=204)
+        response['HX-Redirect'] = reverse('student-report')
+        return response if request.headers.get('HX-Request') else redirect('student-report')
 
 
 class StudentWeeklyReportView(StudentBaseView):

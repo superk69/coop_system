@@ -137,3 +137,55 @@ class StudentReportPageTests(SupervisionTestCase):
         add_report(job, 2)
         add_report(job, 3, "REJECTED", "x")
         self.assertEqual(self.client.get(reverse("student-dashboard")).context["reports_count"], 2)
+
+
+class ResubmitTests(SupervisionTestCase):
+    def setUp(self):
+        self.student = make_student()
+        today = timezone.localdate()
+        self.job = make_job(self.student, start=today - datetime.timedelta(days=30))
+        self.report = add_report(self.job, 1, "REJECTED", "ขอรายละเอียดเพิ่ม", summary="สรุปเดิม")
+        self.client.force_login(self.student.user)
+
+    def url(self, report=None):
+        return reverse("student-report-resubmit", args=[(report or self.report).pk])
+
+    def test_banner_links_resubmit(self):
+        self.assertIn(self.url(), self.client.get(reverse("student-report")).content.decode())
+
+    def test_resubmit_form_prefilled(self):
+        r = self.client.get(self.url(), HTTP_HX_REQUEST="true")
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn("สรุปเดิม", html)
+        self.assertIn("ขอรายละเอียดเพิ่ม", html)
+
+    def test_resubmit_updates_same_row(self):
+        old = timezone.now() - datetime.timedelta(days=2)
+        WeeklyReport.objects.filter(pk=self.report.pk).update(submitted_at=old)
+        r = self.client.post(self.url(), {"work_summary": "สรุปใหม่ละเอียดขึ้น"}, HTTP_HX_REQUEST="true")
+        self.assertEqual(r.status_code, 204)
+        self.assertEqual(r["HX-Redirect"], reverse("student-report"))
+        self.report.refresh_from_db()
+        self.assertEqual((self.report.work_summary, self.report.status), ("สรุปใหม่ละเอียดขึ้น", "PENDING"))
+        self.assertGreater(self.report.submitted_at, old)
+        self.assertEqual(self.report.teacher_comment, "ขอรายละเอียดเพิ่ม")
+        self.assertEqual(WeeklyReport.objects.count(), 1)
+
+    def test_resubmit_only_own_rejected(self):
+        other = make_student("660002", "o@ubu.ac.th")
+        other_report = add_report(make_job(other), 1, "REJECTED", "x", summary="ของคนอื่น")
+        pending = add_report(self.job, 2, "PENDING", summary="รอ")
+        acked = add_report(self.job, 3, "ACKNOWLEDGED", summary="ผ่าน")
+        for rep in (other_report, pending, acked):
+            with self.subTest(status=rep.status, own=rep.job_application_id == self.job.pk):
+                self.assertEqual(self.client.get(self.url(rep)).status_code, 404)
+                self.assertEqual(self.client.post(self.url(rep), {"work_summary": "แก้"}).status_code, 404)
+                before = rep.work_summary
+                rep.refresh_from_db()
+                self.assertEqual(rep.work_summary, before)
+
+    def test_resubmit_blank_summary_rejected(self):
+        self.client.post(self.url(), {"work_summary": ""}, HTTP_HX_REQUEST="true")
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.status, "REJECTED")
