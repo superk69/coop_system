@@ -1,1 +1,1 @@
-<span class="badge whitespace-nowrap shrink-0 {% if report.status == 'ACKNOWLEDGED' %}badge-success text-white{% else %}badge-warning{% endif %}">{% if report.status == 'ACKNOWLEDGED' %}อาจารย์ตรวจแล้ว{% else %}รอตรวจ{% endif %}</span>
+<span class="badge whitespace-nowrap shrink-0 {% if report.status == 'ACKNOWLEDGED' %}badge-success text-white{% elif report.status == 'REJECTED' %}badge-error text-white{% else %}badge-warning{% endif %}">{% if report.status == 'ACKNOWLEDGED' %}รับรองแล้ว{% elif report.status == 'REJECTED' %}ไม่รับรอง{% else %}รอตรวจ{% endif %}</span>

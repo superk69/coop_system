@@ -42,9 +42,9 @@
                         <div class="relative inline-flex items-center justify-center">
                             <div class="radial-progress text-primary/10 absolute" style="--value:100; --size:10rem; --thickness: 1rem;"></div>
                             <div class="radial-progress text-info" 
-                                 style="--value:{% widthratio reports.count required_weeks 100 %}; --size:10rem; --thickness: 1rem;">
+                                 style="--value:{% widthratio sent_count required_weeks 100 %}; --size:10rem; --thickness: 1rem;">
                                 <div class="text-center text-gray-800">
-                                    <span class="text-5xl font-bold font-mono block">{{ reports.count }}</span>
+                                    <span class="text-5xl font-bold font-mono block">{{ sent_count }}</span>
                                     <span class="text-xs text-gray-400 font-bold uppercase">ฉบับ</span>
                                 </div>
                             </div>
@@ -54,10 +54,10 @@
                     <div class="w-full space-y-2">
                         <div class="flex justify-between text-sm font-medium">
                             <span class="text-gray-500">ความคืบหน้า (โดยประมาณ)</span>
-                            <span class="text-gray-800">{{ reports.count }} / {{ required_weeks }} สัปดาห์</span>
+                            <span class="text-gray-800">{{ sent_count }} / {{ required_weeks }} สัปดาห์</span>
                         </div>
                         <progress class="progress w-full h-2 bg-base-200 progress-info" 
-                                  value="{{ reports.count }}" max="{{ required_weeks }}"></progress>
+                                  value="{{ sent_count }}" max="{{ required_weeks }}"></progress>
                     </div>
 
                     <div class="card-actions w-full mt-6">
@@ -72,12 +72,25 @@
 
         <div class="lg:col-span-2 flex flex-col gap-6">
 
+            {% if rejected_reports %}
+            <div id="rejected-reports" class="order-first space-y-3">
+                {% for report in rejected_reports %}
+                <div role="alert" class="alert alert-error alert-soft flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                    <div class="flex-1 min-w-0">
+                        <div class="font-bold">⚠ รายงานสัปดาห์ที่ {{ report.week_number }} ไม่ได้รับรอง</div>
+                        <div class="text-sm break-words">เหตุผล: {{ report.teacher_comment }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
             {# History: phone = cards, lg+ = table. Shown before the form on phones. #}
             <div class="card bg-white shadow-lg border border-base-200 order-1 lg:order-2">
                 <div class="card-body p-0">
                     <div class="p-5 border-b border-base-200 flex justify-between items-center">
                         <h3 class="font-bold text-gray-700 text-lg">ประวัติการส่งรายงาน</h3>
-                        <span class="badge badge-ghost">{{ reports.count }} รายการ</span>
+                        <span class="badge badge-ghost">{{ reports|length }} รายการ</span>
                     </div>
 
                     <ul id="report-cards" class="lg:hidden divide-y divide-base-200">
@@ -88,6 +101,7 @@
                                 {% include "student/partials/report_status_badge.html" %}
                             </div>
                             <p class="text-sm text-gray-600 break-words">{{ report.work_summary|truncatechars:80 }}</p>
+                            {% include "student/partials/report_teacher_comment.html" %}
                             <button hx-get="{% url 'report-detail-modal' report.id %}" hx-target="#modal_container" hx-swap="innerHTML"
                                     class="btn btn-outline btn-info w-full min-h-11">ดูรายละเอียด</button>
                         </li>
@@ -110,7 +124,7 @@
                                 {% for report in reports %}
                                 <tr class="hover">
                                     <td class="text-center font-bold text-primary text-2xl">{{ report.week_number }}</td>
-                                    <td>{{ report.work_summary|truncatechars:60 }}</td>
+                                    <td>{{ report.work_summary|truncatechars:60 }}{% include "student/partials/report_teacher_comment.html" %}</td>
                                     <td class="text-center">{% include "student/partials/report_status_badge.html" %}</td>
                                     <td class="text-center">
                                         <button hx-get="{% url 'report-detail-modal' report.id %}" hx-target="#modal_container" hx-swap="innerHTML"
@@ -126,7 +140,12 @@
                 </div>
             </div>
 
-            {% if job.status != 'COMPLETED' and job.status != 'CANCELLED' %}
+            {% if job.status != 'COMPLETED' and job.status != 'CANCELLED' and next_week_number and not can_send_now %}
+            <div id="report-not-yet" class="alert alert-info alert-soft order-2 lg:order-1">
+                <span>สัปดาห์ที่ {{ next_week_number }} ส่งได้ตั้งแต่ {{ next_open_date }} (หลังจบสัปดาห์การฝึกงาน)</span>
+            </div>
+            {% endif %}
+            {% if job.status != 'COMPLETED' and job.status != 'CANCELLED' and can_send_now %}
             {# Submit form: collapsed behind a button on phones, always open on lg+ (see script below). #}
             <details id="report-form" class="card bg-white shadow-lg border border-base-200 order-2 lg:order-1 group"{% if form.errors %} open{% endif %}>
                 <summary class="btn btn-primary text-white w-full min-h-12 rounded-box list-none lg:group-open:hidden group-open:rounded-b-none">

@@ -42,3 +42,98 @@ class WeekRuleTests(SupervisionTestCase):
             add_report(self.job, w)
         self.assertIsNone(next_week(self.job))
         self.assertFalse(can_send(self.job, 17, datetime.date(2027, 1, 1)))
+
+
+class StudentReportPageTests(SupervisionTestCase):
+    def setUp(self):
+        self.student = make_student()
+        self.client.force_login(self.student.user)
+
+    def job(self, days_ago):
+        today = timezone.localdate()
+        return make_job(self.student, start=today - datetime.timedelta(days=days_ago),
+                        end=today + datetime.timedelta(days=120))
+
+    def page(self):
+        return self.client.get(reverse("student-report")).content.decode()
+
+    def post_week(self, week, summary="ทำงาน"):
+        return self.client.post(reverse("student-report"), {"week_number": week, "work_summary": summary},
+                                HTTP_HX_REQUEST="true")
+
+    def test_week_not_finished_shows_open_date(self):
+        from supervision.thaidate import thai_date
+        job = self.job(3)
+        html = self.page()
+        self.assertIn("สัปดาห์ที่ 1 ส่งได้ตั้งแต่", html)
+        self.assertIn(thai_date(week_open_date(job, 1), weekday=False), html)
+        self.assertNotIn('id="report-form"', html)
+
+    def test_finished_week_shows_form(self):
+        self.job(7)
+        html = self.page()
+        self.assertIn('id="report-form"', html)
+        self.assertIn("สัปดาห์ที่ 1", html)
+
+    def test_post_before_week_ends_refused(self):
+        self.job(3)
+        self.post_week(1)
+        self.assertEqual(WeeklyReport.objects.count(), 0)
+
+    def test_post_wrong_week_refused(self):
+        job = self.job(30)
+        add_report(job, 1)
+        self.post_week(9)
+        self.post_week(1)
+        self.assertEqual(WeeklyReport.objects.count(), 1)
+
+    def test_post_next_week_saved(self):
+        self.job(30)
+        self.post_week(1)
+        self.assertEqual(list(WeeklyReport.objects.values_list("week_number", "status")), [(1, "PENDING")])
+
+    def test_future_start_shows_open_date(self):
+        self.job(-10)
+        r = self.client.get(reverse("student-report"))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("ส่งได้ตั้งแต่", r.content.decode())
+        self.assertNotIn('id="report-form"', r.content.decode())
+
+    def test_all_weeks_sent_hides_form(self):
+        job = self.job(200)
+        for w in range(1, 17):
+            add_report(job, w)
+        html = self.page()
+        self.assertNotIn('id="report-form"', html)
+        self.assertNotIn("ส่งได้ตั้งแต่", html)
+
+    def test_teacher_comment_shown_in_list(self):
+        add_report(self.job(30), 1, "ACKNOWLEDGED", "ดีมาก ทำต่อไป")
+        self.assertIn("ดีมาก ทำต่อไป", self.page())
+
+    def test_rejected_banner_with_reason(self):
+        add_report(self.job(30), 1, "REJECTED", "เขียนรายละเอียดเพิ่ม")
+        html = self.page()
+        self.assertIn('id="rejected-reports"', html)
+        self.assertIn("เขียนรายละเอียดเพิ่ม", html)
+
+    def test_badge_three_states(self):
+        job = self.job(30)
+        add_report(job, 1, "ACKNOWLEDGED")
+        add_report(job, 2, "REJECTED", "แก้")
+        add_report(job, 3, "PENDING")
+        html = self.page()
+        for label in ("รับรองแล้ว", "ไม่รับรอง", "รอตรวจ"):
+            self.assertIn(label, html)
+
+    def test_detail_modal_shows_comment(self):
+        r = add_report(self.job(30), 1, "REJECTED", "เหตุผลที่ตีกลับ")
+        html = self.client.get(reverse("report-detail-modal", args=[r.pk]), HTTP_HX_REQUEST="true").content.decode()
+        self.assertIn("เหตุผลที่ตีกลับ", html)
+
+    def test_dashboard_count_excludes_rejected(self):
+        job = self.job(30)
+        add_report(job, 1)
+        add_report(job, 2)
+        add_report(job, 3, "REJECTED", "x")
+        self.assertEqual(self.client.get(reverse("student-dashboard")).context["reports_count"], 2)

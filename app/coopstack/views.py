@@ -2,7 +2,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.core.paginator import Paginator
 
-from . import listing, overview
+from . import listing, overview, weekly
+from supervision.thaidate import thai_date
 from .constants import EVALUATION_MAX_SCORE, REQUIRED_TRAINING_HOURS, REQUIRED_WEEKS
 
 # Dashboard is an overview, not a work queue: its first (default) tab is "ทั้งหมด".
@@ -199,7 +200,8 @@ class StudentDashboardView(StudentBaseView):
         # ข้อมูลสรุป
         job_app = JobApplication.objects.filter(student=student).last()
         training_hours = sum([t.get_hours for t in TrainingRecord.objects.filter(student=student, status='APPROVED')])
-        reports_count = WeeklyReport.objects.filter(job_application=job_app).count() if job_app else 0
+        reports_count = (WeeklyReport.objects.filter(job_application=job_app).exclude(status='REJECTED').count()
+                         if job_app else 0)
 
         step = 1
         status_text = "อยู่ในช่วงเก็บชั่วโมงอบรม"
@@ -425,15 +427,18 @@ class StudentWeeklyReportView(StudentBaseView):
             messages.warning(request, "คุณต้องได้รับการอนุมัติฝึกงานก่อน จึงจะส่งรายงานได้")
             return redirect('student-dashboard')
 
-        reports = WeeklyReport.objects.filter(job_application=job).order_by('week_number')
-        form = WeeklyReportForm()
-        
+        reports = list(WeeklyReport.objects.filter(job_application=job).order_by('week_number'))
+        week = weekly.next_week(job)
         return render(request, 'student/report_list.html', {
             'job': job,
             'reports': reports,
-            'next_week_number': reports.count() + 1,
+            'sent_count': sum(r.status != 'REJECTED' for r in reports),
+            'rejected_reports': [r for r in reports if r.status == 'REJECTED'],
+            'next_week_number': week,
+            'can_send_now': weekly.can_send(job, week),
+            'next_open_date': thai_date(weekly.week_open_date(job, week), weekday=False) if week else '',
             'required_weeks': REQUIRED_WEEKS,
-            'form': form
+            'form': WeeklyReportForm(),
         })
     
     def post(self, request):
@@ -441,21 +446,17 @@ class StudentWeeklyReportView(StudentBaseView):
         if not job:
             return redirect('student-dashboard')
 
-        print(request.POST)
         form = WeeklyReportForm(request.POST)
         if form.is_valid():
-            # เช็คว่า Week นี้เคยส่งหรือยัง
             week_num = form.cleaned_data['week_number']
-            if WeeklyReport.objects.filter(job_application=job, week_number=week_num).exists():
-                messages.error(request, f"รายงานสัปดาห์ที่ {week_num} ถูกส่งไปแล้ว")
+            if not weekly.can_send(job, week_num):
+                messages.error(request, f"ยังส่งรายงานสัปดาห์ที่ {week_num} ไม่ได้ (ส่งได้หลังจบสัปดาห์นั้น และส่งตามลำดับ)")
                 return redirect('student-report')
-                #return render(request, 'partials/report_form_modal.html', {'form': form})
-            else:
-                report = form.save(commit=False)
-                report.job_application = job
-                report.save()
-                messages.success(request, "ส่งรายงานเรียบร้อยแล้ว")
-                return redirect('student-report')
+            report = form.save(commit=False)
+            report.job_application = job
+            report.save()
+            messages.success(request, "ส่งรายงานเรียบร้อยแล้ว")
+            return redirect('student-report')
         
         messages.error(request, f"รายงานไม่สำเร็จ กรุณาตรวจสอบข้อมูล")
         return redirect('student-report')
