@@ -81,6 +81,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "coopV2.wsgi.application"
 
 LOGIN_REDIRECT_URL = '/'
+LOGIN_URL = 'login'  # unauthenticated users go to /auth/login/ (Django's default /accounts/login/ does not exist here)
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
