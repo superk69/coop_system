@@ -30,7 +30,7 @@ services:
 
   # 3. Nginx Container
   nginx:
-    image: nginx:alpine
+    image: nginx:latest
     ports:
       - "80:80"   # HTTP
       - "443:443" # HTTPS

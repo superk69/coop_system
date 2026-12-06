@@ -28,9 +28,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-y54q*yjh=_7jydp92i##5zkv(#n2qq2$o0ngogjsh-%@e=da)m')
 
 # ต้องแปลง string 'True'/'False' เป็น boolean
-DEBUG = 'True'#os.getenv('DEBUG', 'True') == 'True'
+DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
+ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost,coopdssi.ubu.ac.th').split(',')
 
 
 # Application definition
@@ -176,23 +176,23 @@ EMAIL_TIMEOUT = 20
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', f'ระบบสหกิจศึกษา <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'webmaster@localhost')
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24  # ลิงก์รีเซ็ตมีอายุ 24 ชั่วโมง
 
-#if not DEBUG:
-# บังคับใช้ HTTPS (ถ้า Server มี SSL Certificate)
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-SECURE_SSL_REDIRECT = True
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+if not DEBUG:
+    # บังคับใช้ HTTPS (ถ้า Server มี SSL Certificate)
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
-# ป้องกัน Browser เดา Content Type
-SECURE_CONTENT_TYPE_NOSNIFF = True
+    # ป้องกัน Browser เดา Content Type
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 
-# ป้องกันการรัน Script บน Browser รุ่นเก่า (XSS)
-SECURE_BROWSER_XSS_FILTER = True
+    # ป้องกันการรัน Script บน Browser รุ่นเก่า (XSS)
+    SECURE_BROWSER_XSS_FILTER = True
 
-# HTTP Strict Transport Security (HSTS)
-SECURE_HSTS_SECONDS = 31536000  # 1 ปี
-SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-SECURE_HSTS_PRELOAD = True
+    # HTTP Strict Transport Security (HSTS)
+    SECURE_HSTS_SECONDS = 31536000  # 1 ปี
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
 
-# ตั้งค่า CSRF Trusted Origins (เปลี่ยนเป็น Domain ของคุณ)
-CSRF_TRUSTED_ORIGINS = ['https://localhost', 'https://127.0.0.1', 'https://coopdssi.ubu.ac.th']  # ⚠️ แก้เป็นโดเมนจริงของคุณ
+    # ตั้งค่า CSRF Trusted Origins (เปลี่ยนเป็น Domain ของคุณ)
+    CSRF_TRUSTED_ORIGINS = ['https://localhost', 'https://127.0.0.1', 'https://coopdssi.ubu.ac.th']  # ⚠️ แก้เป็นโดเมนจริงของคุณ
