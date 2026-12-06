@@ -259,3 +259,15 @@ class TeacherReviewTests(SupervisionTestCase):
         add_report(self.job, 4)
         row = build_rows(annotate_display_job(Student.objects.filter(pk=self.student.pk)))[0]
         self.assertEqual((row.reports_sent, row.reports_pending, row.reports_rejected), (3, 1, 1))
+
+
+class ResubmitLabelTests(SupervisionTestCase):
+    def test_resubmit_labels_match_main_form(self):
+        student = make_student()
+        job = make_job(student, start=timezone.localdate() - datetime.timedelta(days=30))
+        report = add_report(job, 1, "REJECTED", "แก้")
+        self.client.force_login(student.user)
+        html = self.client.get(reverse("student-report-resubmit", args=[report.pk])).content.decode()
+        for label in ("สรุปงานที่ปฏิบัติ", "ปัญหาที่พบ", "สิ่งที่ได้เรียนรู้", "ข้อเสนอแนะจากพี่เลี้ยง"):
+            self.assertIn(label, html)
+        self.assertNotIn("Supervisor Feedback", html)

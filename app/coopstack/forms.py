@@ -273,6 +273,12 @@ class WeeklyReportResubmitForm(WeeklyReportForm):
     """ แก้ไขรายงานที่อาจารย์ไม่รับรอง (สัปดาห์เดิม ไม่ให้แก้เลขสัปดาห์) """
     class Meta(WeeklyReportForm.Meta):
         fields = ['work_summary', 'problems', 'knowledge_gained', 'supervisor_feedback']
+        labels = {
+            'work_summary': 'สรุปงานที่ปฏิบัติ',
+            'problems': 'ปัญหาที่พบ',
+            'knowledge_gained': 'สิ่งที่ได้เรียนรู้',
+            'supervisor_feedback': 'ข้อเสนอแนะจากพี่เลี้ยง',
+        }
 
 
 # ==========================================
