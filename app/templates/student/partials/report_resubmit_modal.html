@@ -1,0 +1,34 @@
+<div id="report_resubmit_modal" class="modal modal-open z-50">
+    <div class="modal-box w-11/12 max-w-3xl border-t-4 border-error shadow-2xl relative bg-white">
+        <button type="button" onclick="closeResubmitModal()" class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" aria-label="ปิด">✕</button>
+        <h3 class="font-bold text-xl text-gray-800">แก้ไขรายงานสัปดาห์ที่ {{ report.week_number }}</h3>
+        <div role="alert" class="alert alert-error alert-soft mt-4">
+            <div>
+                <div class="font-bold">เหตุผลที่ไม่รับรอง</div>
+                <div class="text-sm break-words">{{ report.teacher_comment|linebreaksbr }}</div>
+            </div>
+        </div>
+        <form hx-post="{% url 'student-report-resubmit' report.id %}" hx-target="#modal_container" hx-swap="innerHTML"
+              class="space-y-4 mt-4">
+            {% csrf_token %}
+            {% for field in form %}
+            <div class="flex flex-col gap-1 w-full [&_textarea]:w-full">
+                <label class="label whitespace-normal" for="{{ field.id_for_label }}"><span class="label-text font-bold">{{ forloop.counter }}. {{ field.label }}</span></label>
+                {{ field }}
+                {% for e in field.errors %}<span class="text-error text-sm mt-1">{{ e }}</span>{% endfor %}
+            </div>
+            {% endfor %}
+            <div class="modal-action flex-col-reverse sm:flex-row gap-2">
+                <button type="button" onclick="closeResubmitModal()" class="btn btn-ghost w-full sm:w-auto min-h-11">ยกเลิก</button>
+                <button type="submit" class="btn btn-primary text-white w-full sm:w-auto min-h-11">ส่งรายงานใหม่</button>
+            </div>
+        </form>
+    </div>
+    <div class="modal-backdrop bg-black/40 fixed inset-0 -z-10" onclick="closeResubmitModal()"></div>
+</div>
+<script>
+    function closeResubmitModal() {
+        const m = document.getElementById('report_resubmit_modal');
+        if (m) m.remove();
+    }
+</script>

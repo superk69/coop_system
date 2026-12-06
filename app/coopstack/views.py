@@ -2,7 +2,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.core.paginator import Paginator
 
-from . import listing, overview
+from . import listing, overview, weekly
+from supervision.thaidate import thai_date
 from .constants import EVALUATION_MAX_SCORE, REQUIRED_TRAINING_HOURS, REQUIRED_WEEKS
 
 # Dashboard is an overview, not a work queue: its first (default) tab is "ทั้งหมด".
@@ -16,7 +17,7 @@ from django.views.decorators.http import require_POST, require_http_methods
 from .permissions import HtmxLoginMixin, company_required, teacher_required
 from django.contrib import messages
 from django.db.models import Count, Q, Avg, Sum
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.urls import reverse
 from django.http import HttpResponse, HttpResponseForbidden, FileResponse, Http404
@@ -33,7 +34,7 @@ from .models import (
 )
 from .forms import (
     StudentRegisterForm, TrainingRecordForm, 
-    JobApplicationForm, WeeklyReportForm, 
+    JobApplicationForm, WeeklyReportForm, WeeklyReportResubmitForm, 
     EvaluationForm, AnnouncementForm, 
     TeacherVerifyJobForm, TeacherVerifyReportForm,
     TeacherCompanyCommentForm, StudentRegisterForm
@@ -199,7 +200,8 @@ class StudentDashboardView(StudentBaseView):
         # ข้อมูลสรุป
         job_app = JobApplication.objects.filter(student=student).last()
         training_hours = sum([t.get_hours for t in TrainingRecord.objects.filter(student=student, status='APPROVED')])
-        reports_count = WeeklyReport.objects.filter(job_application=job_app).count() if job_app else 0
+        reports_count = (WeeklyReport.objects.filter(job_application=job_app).exclude(status='REJECTED').count()
+                         if job_app else 0)
 
         step = 1
         status_text = "อยู่ในช่วงเก็บชั่วโมงอบรม"
@@ -415,6 +417,33 @@ class ReportDetailView(StudentBaseView):
         return render(request, 'student/partials/report_detail_modal.html', {'report': report})
 
 
+class ReportResubmitView(StudentBaseView):
+    """ แก้ไขรายงานที่ไม่รับรองแล้วส่งใหม่ (แก้ record เดิม เก็บเฉพาะฉบับล่าสุด) """
+
+    def get_report(self, request, pk):
+        return get_object_or_404(WeeklyReport, pk=pk, job_application__student__user=request.user, status='REJECTED')
+
+    def get(self, request, pk):
+        report = self.get_report(request, pk)
+        return render(request, 'student/partials/report_resubmit_modal.html',
+                      {'report': report, 'form': WeeklyReportResubmitForm(instance=report)})
+
+    def post(self, request, pk):
+        report = self.get_report(request, pk)
+        form = WeeklyReportResubmitForm(request.POST, instance=report)
+        if not form.is_valid():
+            return render(request, 'student/partials/report_resubmit_modal.html', {'report': report, 'form': form})
+        report = form.save(commit=False)
+        report.status = 'PENDING'
+        report.submitted_at = timezone.now()
+        report.save(update_fields=['work_summary', 'problems', 'knowledge_gained', 'supervisor_feedback',
+                                   'status', 'submitted_at'])
+        messages.success(request, f"ส่งรายงานสัปดาห์ที่ {report.week_number} ใหม่เรียบร้อยแล้ว")
+        response = HttpResponse(status=204)
+        response['HX-Redirect'] = reverse('student-report')
+        return response if request.headers.get('HX-Request') else redirect('student-report')
+
+
 class StudentWeeklyReportView(StudentBaseView):
     """ รายการรายงาน + ฟอร์มส่งรายงาน """
     def get(self, request):
@@ -425,15 +454,18 @@ class StudentWeeklyReportView(StudentBaseView):
             messages.warning(request, "คุณต้องได้รับการอนุมัติฝึกงานก่อน จึงจะส่งรายงานได้")
             return redirect('student-dashboard')
 
-        reports = WeeklyReport.objects.filter(job_application=job).order_by('week_number')
-        form = WeeklyReportForm()
-        
+        reports = list(WeeklyReport.objects.filter(job_application=job).order_by('week_number'))
+        week = weekly.next_week(job)
         return render(request, 'student/report_list.html', {
             'job': job,
             'reports': reports,
-            'next_week_number': reports.count() + 1,
+            'sent_count': sum(r.status != 'REJECTED' for r in reports),
+            'rejected_reports': [r for r in reports if r.status == 'REJECTED'],
+            'next_week_number': week,
+            'can_send_now': weekly.can_send(job, week),
+            'next_open_date': thai_date(weekly.week_open_date(job, week), weekday=False) if week else '',
             'required_weeks': REQUIRED_WEEKS,
-            'form': form
+            'form': WeeklyReportForm(),
         })
     
     def post(self, request):
@@ -441,21 +473,22 @@ class StudentWeeklyReportView(StudentBaseView):
         if not job:
             return redirect('student-dashboard')
 
-        print(request.POST)
         form = WeeklyReportForm(request.POST)
         if form.is_valid():
-            # เช็คว่า Week นี้เคยส่งหรือยัง
             week_num = form.cleaned_data['week_number']
-            if WeeklyReport.objects.filter(job_application=job, week_number=week_num).exists():
+            if not weekly.can_send(job, week_num):
+                messages.error(request, f"ยังส่งรายงานสัปดาห์ที่ {week_num} ไม่ได้ (ส่งได้หลังจบสัปดาห์นั้น และส่งตามลำดับ)")
+                return redirect('student-report')
+            report = form.save(commit=False)
+            report.job_application = job
+            try:
+                with transaction.atomic():
+                    report.save()
+            except IntegrityError:  # same week sent twice at the same moment
                 messages.error(request, f"รายงานสัปดาห์ที่ {week_num} ถูกส่งไปแล้ว")
                 return redirect('student-report')
-                #return render(request, 'partials/report_form_modal.html', {'form': form})
-            else:
-                report = form.save(commit=False)
-                report.job_application = job
-                report.save()
-                messages.success(request, "ส่งรายงานเรียบร้อยแล้ว")
-                return redirect('student-report')
+            messages.success(request, "ส่งรายงานเรียบร้อยแล้ว")
+            return redirect('student-report')
         
         messages.error(request, f"รายงานไม่สำเร็จ กรุณาตรวจสอบข้อมูล")
         return redirect('student-report')
@@ -812,6 +845,8 @@ def get_job_detail_modal(request, pk):
 REPORT_TABS = [
     listing.Tab("pending", "รอตรวจ", lambda qs: qs.filter(status="PENDING"), ("submitted_at", "pk")),
     listing.Tab("acknowledged", "ตรวจแล้ว", lambda qs: qs.filter(status="ACKNOWLEDGED"), ("-submitted_at", "-pk")),
+    listing.Tab("rejected", "ไม่รับรอง (รอนักศึกษาแก้)", lambda qs: qs.filter(status="REJECTED"),
+                ("-submitted_at", "-pk")),
     listing.Tab("all", "ทั้งหมด", lambda qs: qs, ("-submitted_at", "-pk")),
 ]
 
@@ -857,6 +892,9 @@ def get_report_detail_modal(request, pk):
 def acknowledge_report(request, pk):
     if request.method == "POST":
         report = get_object_or_404(WeeklyReport, pk=pk)
+        if report.status != 'PENDING':
+            messages.error(request, "รายงานนี้ถูกตรวจไปแล้ว")
+            return render(request, 'teacher/partials/report_list.html', get_report_verification_context(request))
         comment = request.POST.get('teacher_comment')
         
         report.status = 'ACKNOWLEDGED'
@@ -868,6 +906,25 @@ def acknowledge_report(request, pk):
         # คืนค่า List ใหม่กลับไปอัปเดตหน้าจอ
         return render(request, 'teacher/partials/report_list.html', get_report_verification_context(request))
     
+
+@teacher_required
+@require_POST
+def reject_report(request, pk):
+    """ ไม่รับรองรายงาน พร้อมเหตุผล (บังคับ) ให้นักศึกษาแก้แล้วส่งใหม่ """
+    report = get_object_or_404(WeeklyReport, pk=pk)
+    reason = request.POST.get('teacher_comment', '').strip()
+    if report.status != 'PENDING':
+        messages.error(request, "รายงานนี้ถูกตรวจไปแล้ว")
+    elif not reason:
+        messages.error(request, "กรุณาระบุเหตุผลที่ไม่รับรอง")
+    else:
+        report.status = 'REJECTED'
+        report.teacher_comment = reason
+        report.save(update_fields=['status', 'teacher_comment'])
+        student = report.job_application.student
+        messages.success(request, f"ไม่รับรองรายงานสัปดาห์ที่ {report.week_number} ของ {student.firstname} {student.lastname} แล้ว")
+    return render(request, 'teacher/partials/report_list.html', get_report_verification_context(request))
+
 
 # --- Evaluation Section ---
 EVAL_TABS = [

@@ -1,0 +1,7 @@
+{% if report.teacher_comment %}
+{% if report.status == 'PENDING' %}
+<p class="text-sm break-words text-gray-500">↻ เหตุผลที่เคยไม่รับรอง: {{ report.teacher_comment }}</p>
+{% else %}
+<p class="text-sm break-words {% if report.status == 'REJECTED' %}text-error{% else %}text-gray-600{% endif %}">💬 อาจารย์: {{ report.teacher_comment }}</p>
+{% endif %}
+{% endif %}

@@ -35,6 +35,7 @@
                     <div class="flex items-center gap-2 whitespace-nowrap text-sm">
                         <span>ส่ง {{ row.reports_sent }}/{{ required_weeks }}</span>
                         {% if row.reports_pending %}<span class="badge badge-warning badge-sm whitespace-nowrap">รอตรวจ {{ row.reports_pending }}</span>{% endif %}
+                        {% if row.reports_rejected %}<span class="badge badge-error badge-sm text-white whitespace-nowrap">ไม่รับรอง {{ row.reports_rejected }}</span>{% endif %}
                     </div>
                     <progress class="progress progress-info w-28 h-1.5" value="{{ row.reports_sent }}" max="{{ required_weeks }}"></progress>
                     {% else %}<span class="text-gray-400">—</span>{% endif %}

@@ -60,6 +60,7 @@ urlpatterns = [
     # Weekly Report: รวมรายการและฟอร์มส่ง
     path('student/report/', views.StudentWeeklyReportView.as_view(), name='student-report'),
     path('student/report/detail/<int:pk>/', views.ReportDetailView.as_view(), name='report-detail-modal'),
+    path('student/report/<int:pk>/resubmit/', views.ReportResubmitView.as_view(), name='student-report-resubmit'),
 
     # ===========================================
     # 4. Teacher System
@@ -90,6 +91,7 @@ urlpatterns = [
     path('teacher/verify-report/', views.TeacherVerifyReportView.as_view(), name='teacher-verify-report'),
     path('htmx/report/modal/<int:pk>/', views.get_report_detail_modal, name='get-report-detail-modal'),
     path('htmx/report/acknowledge/<int:pk>/', views.acknowledge_report, name='acknowledge-report'),
+    path('htmx/report/reject/<int:pk>/', views.reject_report, name='reject-report'),
 
     # Evaluation
     path('teacher/verify-evaluation/', views.TeacherVerifyEvaluationView.as_view(), name='teacher-verify-evaluation'),

@@ -146,7 +146,7 @@ class ReportPageTests(TeacherPageTestCase):
         r = self.client.get(self.URL)
         self.assertEqual(r.context["status"], "pending")
         self.assertEqual(list(r.context["rows"]), [old, new])
-        self.assertEqual(tab_counts(r), {"pending": 2, "acknowledged": 1, "all": 3})
+        self.assertEqual(tab_counts(r), {"pending": 2, "acknowledged": 1, "rejected": 0, "all": 3})
 
     def test_report_summary_shows_text(self):
         self.report(summary="พัฒนาระบบหน้าบ้านด้วย React และเชื่อมต่อ API")
@@ -163,7 +163,7 @@ class ReportPageTests(TeacherPageTestCase):
                               "per_page": "25", "page": "1"})
         self.assertEqual((r.context["status"], r.context["state"]["week"], r.context["state"]["year"]),
                          ("pending", "3", year))
-        self.assertEqual(tab_counts(r), {"pending": 1, "acknowledged": 1, "all": 2})
+        self.assertEqual(tab_counts(r), {"pending": 1, "acknowledged": 1, "rejected": 0, "all": 2})
 
     def test_acknowledge_keeps_submitted_time(self):
         a = self.report(hours_ago=72)
