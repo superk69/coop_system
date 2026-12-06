@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST, require_http_methods
 from .permissions import HtmxLoginMixin, company_required, teacher_required
 from django.contrib import messages
 from django.db.models import Count, Q, Avg, Sum
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.urls import reverse
 from django.http import HttpResponse, HttpResponseForbidden, FileResponse, Http404
@@ -481,7 +481,12 @@ class StudentWeeklyReportView(StudentBaseView):
                 return redirect('student-report')
             report = form.save(commit=False)
             report.job_application = job
-            report.save()
+            try:
+                with transaction.atomic():
+                    report.save()
+            except IntegrityError:  # same week sent twice at the same moment
+                messages.error(request, f"รายงานสัปดาห์ที่ {week_num} ถูกส่งไปแล้ว")
+                return redirect('student-report')
             messages.success(request, "ส่งรายงานเรียบร้อยแล้ว")
             return redirect('student-report')
         

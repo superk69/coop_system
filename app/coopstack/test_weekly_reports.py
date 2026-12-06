@@ -271,3 +271,32 @@ class ResubmitLabelTests(SupervisionTestCase):
         for label in ("สรุปงานที่ปฏิบัติ", "ปัญหาที่พบ", "สิ่งที่ได้เรียนรู้", "ข้อเสนอแนะจากพี่เลี้ยง"):
             self.assertIn(label, html)
         self.assertNotIn("Supervisor Feedback", html)
+
+
+class ReviewFixTests(SupervisionTestCase):
+    def setUp(self):
+        self.student = make_student()
+        self.job = make_job(self.student, start=timezone.localdate() - datetime.timedelta(days=60))
+        self.client.force_login(self.student.user)
+
+    def test_gap_in_weeks_offers_missing_week(self):
+        add_report(self.job, 1)
+        add_report(self.job, 3)
+        self.assertEqual(next_week(self.job), 2)
+        self.client.post(reverse("student-report"), {"week_number": 2, "work_summary": "งาน"})
+        self.assertEqual(sorted(self.job.reports.values_list("week_number", flat=True)), [1, 2, 3])
+        self.assertEqual(next_week(self.job), 4)
+
+    def test_duplicate_week_no_500(self):
+        from unittest import mock
+        add_report(self.job, 1)
+        with mock.patch("coopstack.weekly.can_send", return_value=True):
+            r = self.client.post(reverse("student-report"), {"week_number": 1, "work_summary": "ซ้ำ"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.job.reports.count(), 1)
+
+    def test_resubmitted_report_labels_old_reason(self):
+        add_report(self.job, 1, "PENDING", "เหตุผลเดิม")
+        html = self.client.get(reverse("student-report")).content.decode()
+        self.assertIn("เหตุผลที่เคยไม่รับรอง: เหตุผลเดิม", html)
+        self.assertNotIn("อาจารย์: เหตุผลเดิม", html)
