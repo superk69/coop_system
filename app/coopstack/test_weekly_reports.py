@@ -189,3 +189,73 @@ class ResubmitTests(SupervisionTestCase):
         self.client.post(self.url(), {"work_summary": ""}, HTTP_HX_REQUEST="true")
         self.report.refresh_from_db()
         self.assertEqual(self.report.status, "REJECTED")
+
+
+class TeacherReviewTests(SupervisionTestCase):
+    def setUp(self):
+        self.client.force_login(make_teacher())
+        self.student = make_student()
+        self.job = make_job(self.student, start=timezone.localdate() - datetime.timedelta(days=60))
+        self.report = add_report(self.job, 1)
+
+    def reject(self, report, reason):
+        return self.client.post(reverse("reject-report", args=[report.pk]), {"teacher_comment": reason},
+                                HTTP_HX_REQUEST="true")
+
+    def test_reject_with_reason(self):
+        r = self.reject(self.report, "ขอรายละเอียดงานเพิ่ม")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("teacher/partials/report_list.html", [t.name for t in r.templates])
+        self.report.refresh_from_db()
+        self.assertEqual((self.report.status, self.report.teacher_comment), ("REJECTED", "ขอรายละเอียดงานเพิ่ม"))
+
+    def test_reject_requires_reason(self):
+        self.reject(self.report, "   ")
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.status, "PENDING")
+
+    def test_cannot_review_non_pending(self):
+        self.report.status, self.report.teacher_comment = "REJECTED", "เดิม"
+        self.report.save()
+        self.client.post(reverse("acknowledge-report", args=[self.report.pk]), {"teacher_comment": "ok"})
+        self.reject(self.report, "ใหม่")
+        self.report.refresh_from_db()
+        self.assertEqual((self.report.status, self.report.teacher_comment), ("REJECTED", "เดิม"))
+
+    def test_rejected_tab(self):
+        from coopstack.test_teacher_pages import tab_counts
+        add_report(self.job, 2, "ACKNOWLEDGED")
+        add_report(self.job, 3, "REJECTED", "x")
+        r = self.client.get(reverse("teacher-verify-report"))
+        self.assertEqual(tab_counts(r), {"pending": 1, "acknowledged": 1, "rejected": 1, "all": 3})
+
+    def test_resubmitted_back_in_pending(self):
+        from coopstack.test_teacher_pages import tab_counts
+        self.reject(self.report, "แก้")
+        self.client.force_login(self.student.user)
+        self.client.post(reverse("student-report-resubmit", args=[self.report.pk]), {"work_summary": "ใหม่"})
+        self.client.force_login(make_teacher("t2"))
+        r = self.client.get(reverse("teacher-verify-report"))
+        self.assertEqual(tab_counts(r)["pending"], 1)
+        self.assertEqual(tab_counts(r)["rejected"], 0)
+
+    def test_modal_buttons(self):
+        pending = self.client.get(reverse("get-report-detail-modal", args=[self.report.pk])).content.decode()
+        self.assertIn(reverse("reject-report", args=[self.report.pk]), pending)
+        self.assertIn(reverse("acknowledge-report", args=[self.report.pk]), pending)
+        self.reject(self.report, "เหตุผลตีกลับ")
+        rejected = self.client.get(reverse("get-report-detail-modal", args=[self.report.pk])).content.decode()
+        self.assertIn("เหตุผลตีกลับ", rejected)
+        self.assertNotIn(reverse("reject-report", args=[self.report.pk]), rejected)
+        self.assertNotIn(reverse("acknowledge-report", args=[self.report.pk]), rejected)
+
+    def test_overview_counts_exclude_rejected(self):
+        from coopstack.overview import annotate_display_job, build_rows
+        from coopstack.models import Student
+        self.report.status = "ACKNOWLEDGED"
+        self.report.save()
+        add_report(self.job, 2, "ACKNOWLEDGED")
+        add_report(self.job, 3, "REJECTED", "x")
+        add_report(self.job, 4)
+        row = build_rows(annotate_display_job(Student.objects.filter(pk=self.student.pk)))[0]
+        self.assertEqual((row.reports_sent, row.reports_pending, row.reports_rejected), (3, 1, 1))

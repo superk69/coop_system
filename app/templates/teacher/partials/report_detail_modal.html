@@ -118,30 +118,48 @@
                     </div>
                     <button onclick="closeModal()" class="btn btn-neutral btn-sm min-w-[100px]">ปิด</button>
                 </div>
+            {% elif report.status == 'REJECTED' %}
+                <div id="report-rejected-box" class="flex flex-col sm:flex-row justify-between items-center gap-4 bg-error/10 p-3 rounded-lg border border-error/20">
+                    <div class="text-sm">
+                        <span class="font-bold text-error">ไม่รับรอง — รอนักศึกษาแก้ไขส่งใหม่</span>
+                        <p class="text-gray-700 mt-1 break-words">เหตุผล: {{ report.teacher_comment }}</p>
+                    </div>
+                    <button onclick="closeModal()" class="btn btn-neutral btn-sm min-w-[100px]">ปิด</button>
+                </div>
             {% else %}
-                <form hx-post="{% url 'acknowledge-report' report.id %}" 
-                      hx-target="#report-list-container"
-                      hx-include="#list-state"
-                      hx-on:htmx:after-request="closeModal()"
-                      class="flex flex-col gap-3">
+                <form id="report-review-form" class="flex flex-col gap-3" onsubmit="return false">
                     {% csrf_token %}
-                    
+                    {% if report.teacher_comment %}
+                    <div class="alert alert-warning alert-soft text-sm py-2">
+                        <span><b>เหตุผลที่เคยไม่รับรอง:</b> {{ report.teacher_comment }}</span>
+                    </div>
+                    {% endif %}
                     <div class="form-control">
-                        <label class="label py-1">
-                            <span class="label-text font-bold text-gray-700">💬 ข้อเสนอแนะจากอาจารย์ (Optional)</span>
+                        <label class="label py-1" for="review-comment">
+                            <span class="label-text font-bold text-gray-700">💬 ความเห็น / เหตุผล</span>
                         </label>
-                        <textarea name="teacher_comment" 
-                                  class="textarea textarea-bordered w-full h-20 focus:textarea-primary" 
-                                  placeholder="พิมพ์ข้อเสนอแนะเพื่อให้นักศึกษาปรับปรุง..."></textarea>
+                        <textarea id="review-comment" name="teacher_comment"
+                                  class="textarea textarea-bordered w-full h-20 focus:textarea-primary"
+                                  placeholder="รับรอง: ข้อเสนอแนะ (ไม่บังคับ) · ไม่รับรอง: ต้องระบุเหตุผล"></textarea>
                     </div>
 
-                    <div class="flex justify-end gap-3 mt-1">
+                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 mt-1">
                         <button type="button" onclick="closeModal()" class="btn btn-ghost text-gray-500 hover:bg-gray-100">
                             ยกเลิก
                         </button>
-                        <button type="submit" class="btn btn-primary text-white shadow-lg px-6 gap-2">
+                        <button type="button" class="btn btn-error text-white px-6"
+                                hx-post="{% url 'reject-report' report.id %}"
+                                hx-target="#report-list-container" hx-include="#list-state"
+                                hx-on:htmx:confirm="if (!document.getElementById('review-comment').value.trim()) { event.preventDefault(); const t = document.getElementById('review-comment'); t.classList.add('textarea-error'); t.placeholder = 'กรุณาระบุเหตุผลที่ไม่รับรอง'; t.focus(); }"
+                                hx-on:htmx:after-request="closeModal()">
+                            ไม่รับรอง
+                        </button>
+                        <button type="button" class="btn btn-primary text-white shadow-lg px-6 gap-2"
+                                hx-post="{% url 'acknowledge-report' report.id %}"
+                                hx-target="#report-list-container" hx-include="#list-state"
+                                hx-on:htmx:after-request="closeModal()">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                            รับทราบ / ตรวจสอบ
+                            รับรอง
                         </button>
                     </div>
                 </form>

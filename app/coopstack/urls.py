@@ -91,6 +91,7 @@ urlpatterns = [
     path('teacher/verify-report/', views.TeacherVerifyReportView.as_view(), name='teacher-verify-report'),
     path('htmx/report/modal/<int:pk>/', views.get_report_detail_modal, name='get-report-detail-modal'),
     path('htmx/report/acknowledge/<int:pk>/', views.acknowledge_report, name='acknowledge-report'),
+    path('htmx/report/reject/<int:pk>/', views.reject_report, name='reject-report'),
 
     # Evaluation
     path('teacher/verify-evaluation/', views.TeacherVerifyEvaluationView.as_view(), name='teacher-verify-evaluation'),

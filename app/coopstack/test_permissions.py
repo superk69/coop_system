@@ -65,7 +65,7 @@ NON_TEACHER_URL_NAMES = {
 KNOWN_TEACHER_ENDPOINTS = {
     "get-student-detail-modal", "get-company-comment-modal", "save-company-comment", "get-approve-modal",
     "approve-training", "get-reject-modal", "reject-training", "get-job-approve-modal", "approve-job",
-    "get-job-reject-modal", "reject-job", "get-job-detail-modal", "get-report-detail-modal", "acknowledge-report",
+    "get-job-reject-modal", "reject-job", "get-job-detail-modal", "get-report-detail-modal", "acknowledge-report", "reject-report",
     "get-eval-detail-modal", "acknowledge-evaluation", "create-announcement", "delete-announcement",
     "get-account-modal", "get-account-modal-edit", "save-account", "update-account", "delete-account",
     "auto-gen-accounts",

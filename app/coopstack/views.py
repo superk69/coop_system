@@ -840,6 +840,8 @@ def get_job_detail_modal(request, pk):
 REPORT_TABS = [
     listing.Tab("pending", "รอตรวจ", lambda qs: qs.filter(status="PENDING"), ("submitted_at", "pk")),
     listing.Tab("acknowledged", "ตรวจแล้ว", lambda qs: qs.filter(status="ACKNOWLEDGED"), ("-submitted_at", "-pk")),
+    listing.Tab("rejected", "ไม่รับรอง (รอนักศึกษาแก้)", lambda qs: qs.filter(status="REJECTED"),
+                ("-submitted_at", "-pk")),
     listing.Tab("all", "ทั้งหมด", lambda qs: qs, ("-submitted_at", "-pk")),
 ]
 
@@ -885,6 +887,9 @@ def get_report_detail_modal(request, pk):
 def acknowledge_report(request, pk):
     if request.method == "POST":
         report = get_object_or_404(WeeklyReport, pk=pk)
+        if report.status != 'PENDING':
+            messages.error(request, "รายงานนี้ถูกตรวจไปแล้ว")
+            return render(request, 'teacher/partials/report_list.html', get_report_verification_context(request))
         comment = request.POST.get('teacher_comment')
         
         report.status = 'ACKNOWLEDGED'
@@ -896,6 +901,25 @@ def acknowledge_report(request, pk):
         # คืนค่า List ใหม่กลับไปอัปเดตหน้าจอ
         return render(request, 'teacher/partials/report_list.html', get_report_verification_context(request))
     
+
+@teacher_required
+@require_POST
+def reject_report(request, pk):
+    """ ไม่รับรองรายงาน พร้อมเหตุผล (บังคับ) ให้นักศึกษาแก้แล้วส่งใหม่ """
+    report = get_object_or_404(WeeklyReport, pk=pk)
+    reason = request.POST.get('teacher_comment', '').strip()
+    if report.status != 'PENDING':
+        messages.error(request, "รายงานนี้ถูกตรวจไปแล้ว")
+    elif not reason:
+        messages.error(request, "กรุณาระบุเหตุผลที่ไม่รับรอง")
+    else:
+        report.status = 'REJECTED'
+        report.teacher_comment = reason
+        report.save(update_fields=['status', 'teacher_comment'])
+        student = report.job_application.student
+        messages.success(request, f"ไม่รับรองรายงานสัปดาห์ที่ {report.week_number} ของ {student.firstname} {student.lastname} แล้ว")
+    return render(request, 'teacher/partials/report_list.html', get_report_verification_context(request))
+
 
 # --- Evaluation Section ---
 EVAL_TABS = [

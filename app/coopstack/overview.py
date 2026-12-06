@@ -63,6 +63,7 @@ class OverviewRow:
     training_hours: int
     reports_sent: int
     reports_pending: int
+    reports_rejected: int
     supervision_label: str
     supervision_online: bool
     evaluation_label: str
@@ -83,7 +84,8 @@ def build_rows(students: Sequence[Student]) -> list:
     reports = {
         r["job_application"]: r
         for r in WeeklyReport.objects.filter(job_application__in=job_ids).values("job_application").annotate(
-            sent=Count("pk"), pending=Count("pk", filter=Q(status="PENDING")))
+            sent=Count("pk", filter=~Q(status="REJECTED")), pending=Count("pk", filter=Q(status="PENDING")),
+            rejected=Count("pk", filter=Q(status="REJECTED")))
     }
     hours = {
         r["student"]: r["total"] or 0
@@ -134,6 +136,7 @@ def build_rows(students: Sequence[Student]) -> list:
             company_name=job.company.name if job else "",
             training_hours=hours.get(s.pk, 0),
             reports_sent=rep.get("sent", 0), reports_pending=rep.get("pending", 0),
+            reports_rejected=rep.get("rejected", 0),
             supervision_label=sup_label, supervision_online=online,
             evaluation_label=ev_label, evaluation_score=score, evaluation_approved=approved,
         ))
