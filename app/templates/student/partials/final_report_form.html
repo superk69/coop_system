@@ -27,11 +27,12 @@
     (function () {
         const box = document.getElementById('welfare-detail-field');
         const radios = document.querySelectorAll('#welfare-choice input[type=radio]');
-        const sync = () => {
+        // first render: keep the box open if it carries a server error; afterwards follow the choice
+        const sync = (initial) => {
             const yes = [...radios].some(r => r.checked && r.value === 'True');
-            box.hidden = !yes && !box.querySelector('.text-error');
+            box.hidden = !yes && !(initial && box.querySelector('.text-error'));
         };
-        radios.forEach(r => r.addEventListener('change', sync));
-        sync();
+        radios.forEach(r => r.addEventListener('change', () => sync(false)));
+        sync(true);
     })();
 </script>

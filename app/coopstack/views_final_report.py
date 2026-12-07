@@ -45,6 +45,9 @@ class StudentFinalReportView(StudentBaseView):
         job = student_job(request)
         if not job:
             return redirect('student-dashboard')
+        if FinalReport.objects.filter(job_application=job).exists():
+            messages.info(request, "ส่งรายงานสรุปไปแล้ว")
+            return redirect('student-final-report')
         if not final_report.can_submit(job):
             messages.error(request, "ยังส่งรายงานสรุปไม่ได้ (ต้องมีรายงานรายสัปดาห์รับรองครบและบริษัทส่งแบบประเมินแล้ว)")
             return redirect('student-final-report')

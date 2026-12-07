@@ -323,3 +323,48 @@ class FinalReviewFixTests(SupervisionTestCase):
         job.refresh_from_db()
         self.assertEqual((report.status, job.status), ("PENDING", "CANCELLED"))
         self.assertNotIn("การฝึกสหกิจเสร็จสมบูรณ์", r.content.decode())
+
+
+class LeftForLaterTests(SupervisionTestCase):
+    def test_second_submit_says_already_sent(self):
+        student = make_student()
+        make_ready_job(student)
+        self.client.force_login(student.user)
+        self.client.post(reverse("student-final-report"), ANSWERS)
+        r = self.client.post(reverse("student-final-report"), ANSWERS, follow=True)
+        texts = [str(m) for m in r.context["messages"]]
+        self.assertIn("ส่งรายงานสรุปไปแล้ว", texts)
+        self.assertFalse(any("ยังส่งรายงานสรุปไม่ได้" in t for t in texts))
+
+    def test_legacy_completed_without_requirements_is_neutral(self):
+        student = make_student()
+        make_ready_job(student, acknowledged=10, evaluation="APPROVED", status="COMPLETED")
+        self.client.force_login(student.user)
+        page = self.client.get(reverse("student-final-report")).content.decode()
+        self.assertIn("การฝึกสหกิจเสร็จสิ้นแล้ว", page)
+        self.assertNotIn('id="final-report-checklist"', page)
+        dash = self.client.get(reverse("student-dashboard")).content.decode()
+        self.assertIn("การฝึกสหกิจเสร็จสิ้นแล้ว", dash)
+        self.assertNotIn("ส่งได้เมื่อรายงานรายสัปดาห์รับรองครบ", dash)
+
+    def test_legacy_completed_eligible_can_still_send(self):
+        student = make_student()
+        make_ready_job(student, evaluation="APPROVED", status="COMPLETED")
+        self.client.force_login(student.user)
+        self.assertIn('id="final-report-form"', self.client.get(reverse("student-final-report")).content.decode())
+
+    def test_teacher_list_flags_cancelled_job(self):
+        self.client.force_login(make_teacher())
+        job = make_ready_job()
+        make_final(job)
+        JobApplication.objects.filter(pk=job.pk).update(status="CANCELLED")
+        html = self.client.get(reverse("teacher-verify-final-report")).content.decode()
+        self.assertIn("ใบสมัครถูกยกเลิก", html)
+
+    def test_welfare_toggle_script_follows_choice_after_error(self):
+        from django.template.loader import render_to_string
+        from coopstack.forms import FinalReportForm
+        form = FinalReportForm({**ANSWERS, "welfare_detail": ""})
+        form.is_valid()
+        html = render_to_string("student/partials/final_report_form.html", {"form": form})
+        self.assertIn("sync(true)", html)

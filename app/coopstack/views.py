@@ -210,6 +210,8 @@ class StudentDashboardView(StudentBaseView):
                                  'REJECTED': "ไม่รับรอง — กรุณาแก้ไขแล้วส่งใหม่"}[final_report_obj.status]
         elif job_app and final_report_can_submit(job_app):
             final_report_text = "พร้อมส่งรายงานสรุปแล้ว"
+        elif job_app and job_app.status == 'COMPLETED':
+            final_report_text = "การฝึกสหกิจเสร็จสิ้นแล้ว (ไม่จำเป็นต้องส่งรายงานสรุป)"
         else:
             final_report_text = "ส่งได้เมื่อรายงานรายสัปดาห์รับรองครบและบริษัทส่งแบบประเมินแล้ว"
 

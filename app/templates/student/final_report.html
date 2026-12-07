@@ -41,6 +41,10 @@
                 <button type="submit" class="btn btn-primary text-white w-full md:w-auto min-h-12 self-end">ส่งรายงานสรุป</button>
             </form>
         </div>
+    {% elif job.status == 'COMPLETED' %}
+        <div id="final-report-done" class="alert alert-success alert-soft">
+            <span>การฝึกสหกิจเสร็จสิ้นแล้ว — ไม่จำเป็นต้องส่งรายงานสรุป</span>
+        </div>
     {% else %}
         <div id="final-report-checklist" class="card bg-white shadow border border-base-200">
             <div class="card-body p-5 space-y-3">

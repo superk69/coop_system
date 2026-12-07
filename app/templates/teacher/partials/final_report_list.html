@@ -23,7 +23,9 @@
                     <td class="min-w-40">{% include "partials/list/student_cell.html" with student=r.job_application.student %}</td>
                     <td class="max-w-56 text-gray-700"><div class="line-clamp-2">{{ r.job_application.company.name }}</div></td>
                     <td class="max-w-sm text-sm text-gray-600"><div class="line-clamp-2">{{ r.assigned_work|truncatechars:70 }}</div></td>
-                    <td class="text-center">{% include "student/partials/report_status_badge.html" with report=r %}</td>
+                    <td class="text-center">{% include "student/partials/report_status_badge.html" with report=r %}
+                        {% if r.job_application.status != 'APPROVED' and r.job_application.status != 'COMPLETED' %}
+                        <div class="badge badge-ghost badge-sm mt-1 whitespace-nowrap">ใบสมัครถูกยกเลิก</div>{% endif %}</td>
                     <td class="text-right whitespace-nowrap">
                         <button type="button" class="btn btn-sm {% if r.status == 'PENDING' %}btn-primary text-white{% else %}btn-ghost text-primary{% endif %}"
                                 hx-get="{% url 'get-final-report-modal' r.id %}" hx-trigger="click consume" hx-target="#modal-container">{% if r.status == 'PENDING' %}ตรวจ{% else %}ดูรายละเอียด{% endif %}</button>
