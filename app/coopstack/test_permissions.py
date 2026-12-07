@@ -60,7 +60,7 @@ NON_TEACHER_URL_NAMES = {
     "password_reset_complete", "get-register-modal", "get-forgot-modal", "announcement-list", "announcement-create",
     "download-coop-form", "student-dashboard", "student-news", "student-training", "get-training-modal",
     "student-job", "cancel-job-application", "get-cancel-job-modal", "search-company", "student-report",
-    "report-detail-modal", "student-report-resubmit", "company-evaluation-list", "get-evaluation-modal", "save-evaluation",
+    "report-detail-modal", "student-report-resubmit", "student-final-report", "student-final-report-resubmit", "company-evaluation-list", "get-evaluation-modal", "save-evaluation",
 }
 KNOWN_TEACHER_ENDPOINTS = {
     "get-student-detail-modal", "get-company-comment-modal", "save-company-comment", "get-approve-modal",
@@ -68,7 +68,7 @@ KNOWN_TEACHER_ENDPOINTS = {
     "get-job-reject-modal", "reject-job", "get-job-detail-modal", "get-report-detail-modal", "acknowledge-report", "reject-report",
     "get-eval-detail-modal", "acknowledge-evaluation", "create-announcement", "delete-announcement",
     "get-account-modal", "get-account-modal-edit", "save-account", "update-account", "delete-account",
-    "auto-gen-accounts",
+    "auto-gen-accounts", "get-final-report-modal", "acknowledge-final-report", "reject-final-report",
 }
 
 

@@ -3,6 +3,7 @@ from django.views import View
 from django.core.paginator import Paginator
 
 from . import listing, overview, weekly
+from .final_report import can_submit as final_report_can_submit
 from supervision.thaidate import thai_date
 from .constants import EVALUATION_MAX_SCORE, REQUIRED_TRAINING_HOURS, REQUIRED_WEEKS
 
@@ -30,7 +31,7 @@ from .utils import generate_coop_docx
 from .models import (
     User, Student, CompanyMaster, CompanyProfile,
     TrainingRecord, JobApplication, WeeklyReport, 
-    Evaluation, Announcement, AllowedStudent    
+    Evaluation, Announcement, AllowedStudent, FinalReport
 )
 from .forms import (
     StudentRegisterForm, TrainingRecordForm, 
@@ -203,6 +204,15 @@ class StudentDashboardView(StudentBaseView):
         reports_count = (WeeklyReport.objects.filter(job_application=job_app).exclude(status='REJECTED').count()
                          if job_app else 0)
 
+        final_report_obj = FinalReport.objects.filter(job_application=job_app).first() if job_app else None
+        if final_report_obj:
+            final_report_text = {'PENDING': "ส่งแล้ว รออาจารย์ตรวจ", 'ACKNOWLEDGED': "อาจารย์รับรองแล้ว",
+                                 'REJECTED': "ไม่รับรอง — กรุณาแก้ไขแล้วส่งใหม่"}[final_report_obj.status]
+        elif job_app and final_report_can_submit(job_app):
+            final_report_text = "พร้อมส่งรายงานสรุปแล้ว"
+        else:
+            final_report_text = "ส่งได้เมื่อรายงานรายสัปดาห์รับรองครบและบริษัทส่งแบบประเมินแล้ว"
+
         step = 1
         status_text = "อยู่ในช่วงเก็บชั่วโมงอบรม"
 
@@ -238,6 +248,7 @@ class StudentDashboardView(StudentBaseView):
 
         from supervision.services import latest_appointment
         return render(request, 'student/dashboard.html', {
+            'final_report_text': final_report_text,
             'supervision_appointment': latest_appointment(job_app),
             'student': student,
             'job_app': job_app,
@@ -595,8 +606,10 @@ def get_student_detail_modal(request, student_id):
     evaluation = None
     if job:
         evaluation = getattr(job, 'evaluation', None)
+    final_report_obj = FinalReport.objects.filter(job_application=job).first() if job else None
 
     context = {
+        'final_report': final_report_obj,
         's': student,
         'job': job,
         'training': {
@@ -984,10 +997,7 @@ def acknowledge_evaluation(request, eval_id):
         evaluation.status = 'APPROVED' # เปลี่ยนสถานะเป็นรับรองแล้ว
         evaluation.save()
         
-        job = evaluation.job_application
-        if job.status == 'APPROVED':
-            job.status = 'COMPLETED'
-            job.save()
+        # การฝึกสหกิจเสร็จสมบูรณ์เมื่ออาจารย์รับรองรายงานสรุป (ดู views_final_report) ไม่ใช่ตอนรับรองแบบประเมิน
         
         student = evaluation.job_application.student
         messages.success(request, f"รับรองผลการประเมินของ {student.firstname} {student.lastname} แล้ว")

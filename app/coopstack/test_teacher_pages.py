@@ -207,13 +207,14 @@ class EvaluationPageTests(TeacherPageTestCase):
         job = self.job_with_eval(None)
         self.assertEqual(self.client.get(reverse("get-eval-detail-modal", args=[job.pk])).status_code, 200)
 
-    def test_acknowledge_sets_completed_and_keeps_tab(self):
+    def test_acknowledge_eval_keeps_tab(self):
         job = self.job_with_eval("SUBMITTED")
         self.job_with_eval("SUBMITTED")
         r = self.client.post(reverse("acknowledge-evaluation", args=[job.evaluation.pk]),
                              {"status": "submitted", "per_page": "25", "page": "1"})
         job.refresh_from_db()
-        self.assertEqual((job.status, job.evaluation.status), ("COMPLETED", "APPROVED"))
+        # the internship completes when the final report is approved, not here
+        self.assertEqual((job.status, job.evaluation.status), ("APPROVED", "APPROVED"))
         self.assertEqual(r.context["status"], "submitted")
         self.assertEqual(tab_counts(r)["submitted"], 1)
 

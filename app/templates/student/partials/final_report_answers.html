@@ -1,0 +1,13 @@
+<dl class="space-y-4">
+    <div><dt class="font-bold text-gray-700">มีสวัสดิการหรือไม่</dt>
+        <dd class="text-gray-700">{% if report.has_welfare %}มี{% else %}ไม่มี{% endif %}</dd></div>
+    {% if report.has_welfare %}
+    <div><dt class="font-bold text-gray-700">รายละเอียดสวัสดิการ</dt><dd class="text-gray-700 break-words">{{ report.welfare_detail|linebreaksbr }}</dd></div>
+    {% endif %}
+    <div><dt class="font-bold text-gray-700">สมัครงานที่บริษัทนี้ได้อย่างไร</dt><dd class="text-gray-700 break-words">{{ report.how_applied|linebreaksbr }}</dd></div>
+    <div><dt class="font-bold text-gray-700">งานที่ได้รับมอบหมาย</dt><dd class="text-gray-700 break-words">{{ report.assigned_work|linebreaksbr }}</dd></div>
+    <div><dt class="font-bold text-gray-700">เทคโนโลยี หรือความรู้ที่ได้จากที่ฝึกงาน</dt><dd class="text-gray-700 break-words">{{ report.knowledge_gained|linebreaksbr }}</dd></div>
+    <div><dt class="font-bold text-gray-700">รายละเอียดงานที่ทำ โดยสังเขป รวมเทคนิคที่ใช้</dt><dd class="text-gray-700 break-words">{{ report.work_detail|linebreaksbr }}</dd></div>
+    <div><dt class="font-bold text-gray-700">ความคิดเห็นต่อพี่เลี้ยง</dt><dd class="text-gray-700 break-words">{{ report.mentor_opinion|linebreaksbr }}</dd></div>
+    <div><dt class="font-bold text-gray-700">ความคิดเห็นต่อบริษัท</dt><dd class="text-gray-700 break-words">{{ report.company_opinion|linebreaksbr }}</dd></div>
+</dl>

@@ -8,6 +8,7 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 import os
 import uuid
 import datetime
+from django.utils import timezone
 
 # ==========================================
 # 0. Helper Functions (จัดการไฟล์อัปโหลด)
@@ -296,6 +297,36 @@ class WeeklyReport(models.Model):
 
     def __str__(self):
         return f"Week {self.week_number} - {self.job_application.student.firstname}"
+
+
+class FinalReport(models.Model):
+    """ รายงานสรุปการฝึกสหกิจ (1 ฉบับต่อการฝึก) — อาจารย์รับรองแล้วการฝึกจึงเสร็จสมบูรณ์ """
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'รอตรวจ'
+        ACKNOWLEDGED = 'ACKNOWLEDGED', 'รับรองแล้ว'
+        REJECTED = 'REJECTED', 'ไม่รับรอง'
+
+    job_application = models.OneToOneField(JobApplication, on_delete=models.CASCADE, related_name='final_report')
+    has_welfare = models.BooleanField(verbose_name="มีสวัสดิการหรือไม่")
+    welfare_detail = models.TextField(blank=True, verbose_name="รายละเอียดสวัสดิการ")
+    how_applied = models.TextField(verbose_name="สมัครงานที่บริษัทนี้ได้อย่างไร")
+    assigned_work = models.TextField(verbose_name="งานที่ได้รับมอบหมาย")
+    knowledge_gained = models.TextField(verbose_name="เทคโนโลยี หรือความรู้ที่ได้จากที่ฝึกงาน")
+    work_detail = models.TextField(verbose_name="รายละเอียดงานที่ทำ โดยสังเขป รวมเทคนิคที่ใช้")
+    mentor_opinion = models.TextField(verbose_name="ความคิดเห็นต่อพี่เลี้ยง")
+    company_opinion = models.TextField(verbose_name="ความคิดเห็นต่อบริษัท")
+
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.PENDING, verbose_name="สถานะการตรวจ")
+    teacher_comment = models.TextField(blank=True, verbose_name="ความเห็นอาจารย์")
+    submitted_at = models.DateTimeField(default=timezone.now, verbose_name="ส่งเมื่อ")
+    reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name="ตรวจเมื่อ")
+
+    class Meta:
+        verbose_name = "รายงานสรุปการฝึกสหกิจ"
+        verbose_name_plural = "รายงานสรุปการฝึกสหกิจ"
+
+    def __str__(self):
+        return f"รายงานสรุป {self.job_application.student.firstname}"
 
 
 class Evaluation(models.Model):

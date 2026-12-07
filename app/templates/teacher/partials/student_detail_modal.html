@@ -109,6 +109,10 @@
                             นักศึกษายังส่งรายงานไม่ครบตามเป้าหมาย
                         {% endif %} 
                     </div>
+                    <div id="detail-final-report" class="text-sm mt-2">
+                        <span class="font-bold text-gray-700">รายงานสรุป:</span>
+                        {% if final_report %}{% include "student/partials/report_status_badge.html" with report=final_report %}{% else %}<span class="text-gray-400">ยังไม่ส่ง</span>{% endif %}
+                    </div>
                 </div>
             </div>
 
