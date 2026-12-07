@@ -6,7 +6,7 @@ from django.db import transaction
 
 from .models import (
     Student, TrainingRecord, JobApplication, 
-    WeeklyReport, CompanyMaster, Evaluation, Announcement, AllowedStudent
+    WeeklyReport, CompanyMaster, Evaluation, Announcement, AllowedStudent, FinalReport
 )
 
 User = get_user_model()
@@ -279,6 +279,42 @@ class WeeklyReportResubmitForm(WeeklyReportForm):
             'knowledge_gained': 'สิ่งที่ได้เรียนรู้',
             'supervisor_feedback': 'ข้อเสนอแนะจากพี่เลี้ยง',
         }
+
+
+FINAL_TEXTAREA = {'class': 'textarea textarea-bordered w-full h-28 text-base'}
+
+
+class FinalReportForm(forms.ModelForm):
+    """ รายงานสรุปการฝึกสหกิจ (หัวข้อตามแบบฟอร์มเดิมของหลักสูตร) """
+    has_welfare = forms.TypedChoiceField(
+        label="มีสวัสดิการหรือไม่", choices=[(True, "มี"), (False, "ไม่มี")],
+        coerce=lambda v: v in (True, "True"), widget=forms.RadioSelect, required=True,
+        error_messages={'required': "กรุณาเลือกว่ามีสวัสดิการหรือไม่"})
+
+    class Meta:
+        model = FinalReport
+        fields = ['has_welfare', 'welfare_detail', 'how_applied', 'assigned_work', 'knowledge_gained',
+                  'work_detail', 'mentor_opinion', 'company_opinion']
+        labels = {
+            'welfare_detail': 'รายละเอียดสวัสดิการ',
+            'how_applied': 'สมัครงานที่บริษัทนี้ได้อย่างไร',
+            'assigned_work': 'งานที่ได้รับมอบหมาย',
+            'knowledge_gained': 'เทคโนโลยี หรือความรู้ที่ได้จากที่ฝึกงาน',
+            'work_detail': 'รายละเอียดงานที่ทำ โดยสังเขป รวมเทคนิคที่ใช้',
+            'mentor_opinion': 'ความคิดเห็นต่อพี่เลี้ยง',
+            'company_opinion': 'ความคิดเห็นต่อบริษัท',
+        }
+        widgets = {f: forms.Textarea(attrs=FINAL_TEXTAREA) for f in
+                   ['welfare_detail', 'how_applied', 'assigned_work', 'knowledge_gained', 'work_detail',
+                    'mentor_opinion', 'company_opinion']}
+
+    def clean(self):
+        data = super().clean()
+        if data.get('has_welfare') is True and not (data.get('welfare_detail') or '').strip():
+            self.add_error('welfare_detail', "กรุณาระบุรายละเอียดสวัสดิการ")
+        elif data.get('has_welfare') is False:
+            data['welfare_detail'] = ''
+        return data
 
 
 # ==========================================

@@ -6,7 +6,7 @@ from django.utils.html import format_html
 from .models import (
     User, Student, CompanyMaster, CompanyProfile,
     TrainingRecord, JobApplication, WeeklyReport, 
-    Evaluation, Announcement, AllowedStudent
+    Evaluation, Announcement, AllowedStudent, FinalReport
 )
 
 # ==========================================
@@ -237,3 +237,9 @@ class AnnouncementAdmin(admin.ModelAdmin):
     @admin.action(description='ยกเลิกการเผยแพร่ที่เลือก')
     def unpublish_announcements(self, request, queryset):
         queryset.update(is_published=False)
+
+
+@admin.register(FinalReport)
+class FinalReportAdmin(admin.ModelAdmin):
+    list_display = ('job_application', 'status', 'submitted_at', 'reviewed_at')
+    list_filter = ('status',)
