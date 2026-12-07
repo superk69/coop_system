@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}แก้ไขรายงานสรุป{% endblock %}
+
+{% block content %}
+<div class="space-y-6 fade-in max-w-3xl mx-auto">
+    <h1 class="text-2xl md:text-3xl font-bold text-gray-800">แก้ไขรายงานสรุปการฝึกสหกิจ</h1>
+    <div role="alert" class="alert alert-error alert-soft">
+        <div><div class="font-bold">เหตุผลที่ไม่รับรอง</div><div class="text-sm break-words">{{ report.teacher_comment|linebreaksbr }}</div></div>
+    </div>
+    <div class="card bg-white shadow border border-base-200">
+        <form id="final-report-form" method="post" class="card-body p-5 space-y-5">
+            {% include "student/partials/final_report_form.html" %}
+            <div class="flex flex-col-reverse sm:flex-row justify-end gap-2">
+                <a href="{% url 'student-final-report' %}" class="btn btn-ghost min-h-11">ยกเลิก</a>
+                <button type="submit" class="btn btn-primary text-white min-h-12">ส่งรายงานสรุปใหม่</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

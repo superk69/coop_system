@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from . import views
+from . import views, views_final_report
 
 # กำหนด app_name ช่วยให้เรียก url ใน template ได้ง่าย เช่น {% url 'internship:login' %}
 # แต่ถ้าคุณไม่ได้แยกหลาย App ก็เว้นว่างไว้ หรือไม่ใส่ namespace ก็ได้
@@ -61,6 +61,9 @@ urlpatterns = [
     path('student/report/', views.StudentWeeklyReportView.as_view(), name='student-report'),
     path('student/report/detail/<int:pk>/', views.ReportDetailView.as_view(), name='report-detail-modal'),
     path('student/report/<int:pk>/resubmit/', views.ReportResubmitView.as_view(), name='student-report-resubmit'),
+    path('student/final-report/', views_final_report.StudentFinalReportView.as_view(), name='student-final-report'),
+    path('student/final-report/resubmit/', views_final_report.StudentFinalReportResubmitView.as_view(),
+         name='student-final-report-resubmit'),
 
     # ===========================================
     # 4. Teacher System
