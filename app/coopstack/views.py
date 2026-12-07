@@ -606,8 +606,10 @@ def get_student_detail_modal(request, student_id):
     evaluation = None
     if job:
         evaluation = getattr(job, 'evaluation', None)
+    final_report_obj = FinalReport.objects.filter(job_application=job).first() if job else None
 
     context = {
+        'final_report': final_report_obj,
         's': student,
         'job': job,
         'training': {
@@ -995,10 +997,7 @@ def acknowledge_evaluation(request, eval_id):
         evaluation.status = 'APPROVED' # เปลี่ยนสถานะเป็นรับรองแล้ว
         evaluation.save()
         
-        job = evaluation.job_application
-        if job.status == 'APPROVED':
-            job.status = 'COMPLETED'
-            job.save()
+        # การฝึกสหกิจเสร็จสมบูรณ์เมื่ออาจารย์รับรองรายงานสรุป (ดู views_final_report) ไม่ใช่ตอนรับรองแบบประเมิน
         
         student = evaluation.job_application.student
         messages.success(request, f"รับรองผลการประเมินของ {student.firstname} {student.lastname} แล้ว")

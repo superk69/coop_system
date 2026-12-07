@@ -68,7 +68,7 @@ KNOWN_TEACHER_ENDPOINTS = {
     "get-job-reject-modal", "reject-job", "get-job-detail-modal", "get-report-detail-modal", "acknowledge-report", "reject-report",
     "get-eval-detail-modal", "acknowledge-evaluation", "create-announcement", "delete-announcement",
     "get-account-modal", "get-account-modal-edit", "save-account", "update-account", "delete-account",
-    "auto-gen-accounts",
+    "auto-gen-accounts", "get-final-report-modal", "acknowledge-final-report", "reject-final-report",
 }
 
 

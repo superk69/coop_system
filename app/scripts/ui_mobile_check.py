@@ -24,10 +24,10 @@ from playwright.sync_api import sync_playwright
 STUDENT_PAGES = ["/student/dashboard/", "/student/training/", "/student/job/", "/student/report/",
                  "/supervision/student/", "/student/news/"]
 TEACHER_PAGES = ["/teacher/dashboard/", "/teacher/verify-training/", "/teacher/verify-job/",
-                 "/teacher/verify-report/", "/teacher/verify-evaluation/", "/teacher/news/",
+                 "/teacher/verify-report/", "/teacher/verify-final-report/", "/teacher/verify-evaluation/", "/teacher/news/",
                  "/teacher/company-summary/", "/teacher/company-account/"]
 TABBED_TEACHER_PAGES = {"/teacher/dashboard/", "/teacher/verify-training/", "/teacher/verify-job/",
-                        "/teacher/verify-report/", "/teacher/verify-evaluation/"}
+                        "/teacher/verify-report/", "/teacher/verify-final-report/", "/teacher/verify-evaluation/"}
 PHONES = [(360, 740), (390, 844)]
 MIN_TAP = 44
 

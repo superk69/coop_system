@@ -202,3 +202,93 @@ class StudentFinalReportPageTests(SupervisionTestCase):
         self.assertIn(reverse("student-final-report"), html)
         self.assertIn('id="dashboard-final-report"', html)
         self.assertIn("ส่งแล้ว รออาจารย์ตรวจ", html)
+
+
+class TeacherFinalReportTests(SupervisionTestCase):
+    def setUp(self):
+        self.client.force_login(make_teacher())
+        self.student = make_student()
+        self.job = make_ready_job(self.student)
+        self.report = make_final(self.job)
+
+    def post(self, name, report=None, comment=""):
+        return self.client.post(reverse(name, args=[(report or self.report).pk]), {"teacher_comment": comment},
+                                HTTP_HX_REQUEST="true")
+
+    def test_list_tabs(self):
+        from coopstack.test_teacher_pages import tab_counts
+        make_final(make_ready_job(make_student("660002", "b@ubu.ac.th")), "ACKNOWLEDGED")
+        make_final(make_ready_job(make_student("660003", "c@ubu.ac.th")), "REJECTED", "x")
+        r = self.client.get(reverse("teacher-verify-final-report"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(tab_counts(r), {"pending": 1, "acknowledged": 1, "rejected": 1, "all": 3})
+
+    def test_search_by_student_code(self):
+        make_final(make_ready_job(make_student("770001", "x@ubu.ac.th")))
+        r = self.client.get(reverse("teacher-verify-final-report"), {"q": "770001", "status": "all"},
+                            HTTP_HX_REQUEST="true")
+        self.assertEqual([x.job_application.student.student_code for x in r.context["rows"]], ["770001"])
+
+    def test_approve_completes_internship(self):
+        r = self.post("acknowledge-final-report", comment="ดีมาก")
+        self.assertEqual(r.status_code, 200)
+        self.report.refresh_from_db()
+        self.job.refresh_from_db()
+        self.assertEqual((self.report.status, self.report.teacher_comment), ("ACKNOWLEDGED", "ดีมาก"))
+        self.assertIsNotNone(self.report.reviewed_at)
+        self.assertEqual(self.job.status, "COMPLETED")
+
+    def test_approve_legacy_completed(self):
+        JobApplication.objects.filter(pk=self.job.pk).update(status="COMPLETED")
+        self.post("acknowledge-final-report")
+        self.report.refresh_from_db()
+        self.job.refresh_from_db()
+        self.assertEqual((self.report.status, self.job.status), ("ACKNOWLEDGED", "COMPLETED"))
+
+    def test_reject_requires_reason(self):
+        self.post("reject-final-report", comment="   ")
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.status, "PENDING")
+
+    def test_reject_with_reason(self):
+        self.post("reject-final-report", comment="ขอรายละเอียดงานเพิ่ม")
+        self.report.refresh_from_db()
+        self.job.refresh_from_db()
+        self.assertEqual((self.report.status, self.report.teacher_comment), ("REJECTED", "ขอรายละเอียดงานเพิ่ม"))
+        self.assertEqual(self.job.status, "APPROVED")
+
+    def test_cannot_review_non_pending(self):
+        FinalReport.objects.filter(pk=self.report.pk).update(status="REJECTED", teacher_comment="เดิม")
+        self.post("acknowledge-final-report", comment="ok")
+        self.post("reject-final-report", comment="ใหม่")
+        self.report.refresh_from_db()
+        self.job.refresh_from_db()
+        self.assertEqual((self.report.status, self.report.teacher_comment, self.job.status),
+                         ("REJECTED", "เดิม", "APPROVED"))
+
+    def test_modal_buttons_only_when_pending(self):
+        url = reverse("get-final-report-modal", args=[self.report.pk])
+        html = self.client.get(url).content.decode()
+        self.assertIn(reverse("acknowledge-final-report", args=[self.report.pk]), html)
+        self.assertIn(reverse("reject-final-report", args=[self.report.pk]), html)
+        self.assertIn("ใจดี ให้คำแนะนำดี", html)
+        FinalReport.objects.filter(pk=self.report.pk).update(status="REJECTED", teacher_comment="เหตุผลตีกลับ")
+        html = self.client.get(url).content.decode()
+        self.assertIn("เหตุผลตีกลับ", html)
+        self.assertNotIn(reverse("acknowledge-final-report", args=[self.report.pk]), html)
+
+    def test_eval_ack_does_not_complete(self):
+        r = self.client.post(reverse("acknowledge-evaluation", args=[self.job.evaluation.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.job.refresh_from_db()
+        self.job.evaluation.refresh_from_db()
+        self.assertEqual((self.job.evaluation.status, self.job.status), ("APPROVED", "APPROVED"))
+
+    def test_student_detail_modal_shows_final_report_status(self):
+        html = self.client.get(reverse("get-student-detail-modal", args=[self.student.pk])).content.decode()
+        self.assertIn("รายงานสรุป", html)
+        self.assertIn("รอตรวจ", html)
+
+    def test_sidebar_link(self):
+        html = self.client.get(reverse("teacher-dashboard")).content.decode()
+        self.assertIn(reverse("teacher-verify-final-report"), html)

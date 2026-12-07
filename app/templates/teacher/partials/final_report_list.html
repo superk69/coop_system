@@ -1,0 +1,40 @@
+{% load supervision_tags %}
+{% include "partials/list/state.html" %}
+<div class="card bg-base-100 shadow-md border border-base-200">
+    <div class="p-4 pb-0">{% include "partials/list/tabs.html" %}</div>
+    <div class="overflow-x-auto">
+        <table class="table w-full">
+            <thead class="bg-base-200/60 text-gray-600 text-sm">
+                <tr>
+                    <th class="pl-6">ส่งเมื่อ</th>
+                    <th>นักศึกษา</th>
+                    <th>บริษัท</th>
+                    <th>งานที่ได้รับมอบหมาย</th>
+                    <th class="text-center">สถานะ</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in rows %}
+                <tr class="hover border-b border-base-200 cursor-pointer"
+                    hx-get="{% url 'get-final-report-modal' r.id %}" hx-target="#modal-container">
+                    <td class="pl-6 whitespace-nowrap text-gray-600">{{ r.submitted_at.date|thai_date:False }}
+                        <div class="text-xs text-gray-400">{{ r.submitted_at|time:"H:i" }} น.</div></td>
+                    <td class="min-w-40">{% include "partials/list/student_cell.html" with student=r.job_application.student %}</td>
+                    <td class="max-w-56 text-gray-700"><div class="line-clamp-2">{{ r.job_application.company.name }}</div></td>
+                    <td class="max-w-sm text-sm text-gray-600"><div class="line-clamp-2">{{ r.assigned_work|truncatechars:70 }}</div></td>
+                    <td class="text-center">{% include "student/partials/report_status_badge.html" with report=r %}</td>
+                    <td class="text-right whitespace-nowrap">
+                        <button type="button" class="btn btn-sm {% if r.status == 'PENDING' %}btn-primary text-white{% else %}btn-ghost text-primary{% endif %}"
+                                hx-get="{% url 'get-final-report-modal' r.id %}" hx-trigger="click consume" hx-target="#modal-container">{% if r.status == 'PENDING' %}ตรวจ{% else %}ดูรายละเอียด{% endif %}</button>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="text-center py-10 text-gray-400">ไม่มีรายการ</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "partials/list/pagination.html" %}
+</div>
+{% include "partials/list/toast_oob.html" %}

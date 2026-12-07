@@ -96,6 +96,14 @@ urlpatterns = [
     path('htmx/report/acknowledge/<int:pk>/', views.acknowledge_report, name='acknowledge-report'),
     path('htmx/report/reject/<int:pk>/', views.reject_report, name='reject-report'),
 
+    # Final report (รายงานสรุป)
+    path('teacher/verify-final-report/', views_final_report.TeacherVerifyFinalReportView.as_view(),
+         name='teacher-verify-final-report'),
+    path('htmx/final-report/modal/<int:pk>/', views_final_report.get_final_report_modal, name='get-final-report-modal'),
+    path('htmx/final-report/acknowledge/<int:pk>/', views_final_report.acknowledge_final_report,
+         name='acknowledge-final-report'),
+    path('htmx/final-report/reject/<int:pk>/', views_final_report.reject_final_report, name='reject-final-report'),
+
     # Evaluation
     path('teacher/verify-evaluation/', views.TeacherVerifyEvaluationView.as_view(), name='teacher-verify-evaluation'),
     path('htmx/eval/modal/<int:job_id>/', views.get_evaluation_detail_modal, name='get-eval-detail-modal'),
