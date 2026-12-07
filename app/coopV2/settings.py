@@ -176,9 +176,15 @@ EMAIL_TIMEOUT = 20
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', f'ระบบสหกิจศึกษา <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'webmaster@localhost')
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24  # ลิงก์รีเซ็ตมีอายุ 24 ชั่วโมง
 
+# nginx (HTTPS) ส่ง X-Forwarded-Proto มา: ต้องเชื่อทั้งตอน DEBUG เปิดและปิด
+# ไม่งั้น Django คิดว่าเป็น http แล้วทุกฟอร์มขึ้น "Origin checking failed"
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# ตั้งค่า CSRF Trusted Origins (เปลี่ยนเป็น Domain ของคุณ)
+CSRF_TRUSTED_ORIGINS = ['https://localhost', 'https://127.0.0.1', 'https://coopdssi.ubu.ac.th']  # ⚠️ แก้เป็นโดเมนจริงของคุณ
+
 if not DEBUG:
     # บังคับใช้ HTTPS (ถ้า Server มี SSL Certificate)
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -193,6 +199,3 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000  # 1 ปี
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
-
-    # ตั้งค่า CSRF Trusted Origins (เปลี่ยนเป็น Domain ของคุณ)
-    CSRF_TRUSTED_ORIGINS = ['https://localhost', 'https://127.0.0.1', 'https://coopdssi.ubu.ac.th']  # ⚠️ แก้เป็นโดเมนจริงของคุณ

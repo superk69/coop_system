@@ -1,3 +1,4 @@
+from django.test import SimpleTestCase
 from django.urls import reverse
 
 from coopstack.models import WeeklyReport
@@ -32,3 +33,14 @@ class WeeksAndReportCountTests(SupervisionTestCase):
         r = self.client.get(reverse("get-student-detail-modal", args=[self.student.pk]))
         self.assertEqual(r.context["required_weeks"], 16)
         self.assertContains(r, "/ 16")
+
+
+class ProxySettingsTests(SimpleTestCase):
+    """Behind nginx (HTTPS) Django must know the request is secure and trust the site origins, even with DEBUG on
+    (local docker setup); otherwise every POST fails with "Origin checking failed"."""
+
+    def test_proxy_header_and_trusted_origins_always_set(self):
+        from django.conf import settings
+        self.assertEqual(settings.SECURE_PROXY_SSL_HEADER, ('HTTP_X_FORWARDED_PROTO', 'https'))
+        self.assertIn('https://localhost', settings.CSRF_TRUSTED_ORIGINS)
+        self.assertIn('https://coopdssi.ubu.ac.th', settings.CSRF_TRUSTED_ORIGINS)
