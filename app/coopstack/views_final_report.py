@@ -70,8 +70,9 @@ class StudentFinalReportResubmitView(StudentBaseView):
     template = 'student/final_report_resubmit.html'
 
     def get_report(self, request):
-        report = (FinalReport.objects.filter(job_application__student__user=request.user, status='REJECTED')
-                  .select_related('job_application').first())
+        """The REJECTED report of the internship the student page shows (latest approved/completed job)."""
+        job = student_job(request)
+        report = FinalReport.objects.filter(job_application=job, status='REJECTED').first() if job else None
         if report is None:
             raise Http404
         return report
@@ -150,6 +151,9 @@ def acknowledge_final_report(request, pk):
         report = get_object_or_404(FinalReport.objects.select_for_update(), pk=pk)
         if report.status != 'PENDING':
             messages.error(request, "รายงานนี้ถูกตรวจไปแล้ว")
+            return _list_response(request)
+        if report.job_application.status not in ('APPROVED', 'COMPLETED'):
+            messages.error(request, "รับรองไม่ได้: การฝึกสหกิจนี้ถูกยกเลิกหรือไม่ได้อยู่ในสถานะอนุมัติ")
             return _list_response(request)
         report.status = 'ACKNOWLEDGED'
         report.teacher_comment = request.POST.get('teacher_comment', '').strip()

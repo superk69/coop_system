@@ -292,3 +292,34 @@ class TeacherFinalReportTests(SupervisionTestCase):
     def test_sidebar_link(self):
         html = self.client.get(reverse("teacher-dashboard")).content.decode()
         self.assertIn(reverse("teacher-verify-final-report"), html)
+
+
+class FinalReviewFixTests(SupervisionTestCase):
+    def test_resubmit_uses_current_job(self):
+        student = make_student()
+        old_job = make_ready_job(student)
+        old = make_final(old_job, "REJECTED", "A-reason")
+        JobApplication.objects.filter(pk=old_job.pk).update(status="CANCELLED")
+        new_job = make_ready_job(student)
+        JobApplication.objects.filter(pk=new_job.pk).update(created_at=timezone.now() + datetime.timedelta(days=1))
+        new = make_final(new_job, "REJECTED", "B-reason")
+        self.client.force_login(student.user)
+        html = self.client.get(reverse("student-final-report-resubmit")).content.decode()
+        self.assertIn("B-reason", html)
+        self.assertNotIn("A-reason", html)
+        self.client.post(reverse("student-final-report-resubmit"), {**ANSWERS, "work_detail": "แก้ใหม่"})
+        old.refresh_from_db()
+        new.refresh_from_db()
+        self.assertEqual((old.status, new.status), ("REJECTED", "PENDING"))
+
+    def test_cannot_approve_cancelled_job(self):
+        self.client.force_login(make_teacher())
+        job = make_ready_job()
+        report = make_final(job)
+        JobApplication.objects.filter(pk=job.pk).update(status="CANCELLED")
+        r = self.client.post(reverse("acknowledge-final-report", args=[report.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(r.status_code, 200)
+        report.refresh_from_db()
+        job.refresh_from_db()
+        self.assertEqual((report.status, job.status), ("PENDING", "CANCELLED"))
+        self.assertNotIn("การฝึกสหกิจเสร็จสมบูรณ์", r.content.decode())
